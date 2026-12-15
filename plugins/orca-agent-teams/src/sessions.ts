@@ -1,6 +1,7 @@
 // One transcript reader per Claude session (and per subagent of it), and what the panel shows.
 import { emptyTokens } from './format'
 import { buildLog } from './log'
+import { whoNeedsYou } from './needs'
 import { plannedByEngineer, tasksDone } from './tasks'
 import { cost, currentCall, newTranscript, type TranscriptState } from './transcript'
 import {
@@ -156,6 +157,10 @@ export class Sessions {
       state: agent.state,
       stateStartedAt: agent.stateStartedAt,
       lastActiveAt: Math.max(agent.stateStartedAt, ...seen.map((n) => n ?? 0)),
+      needs:
+        transcript.status === 'ok'
+          ? whoNeedsYou(agent.state, transcript.lead.current, transcript.subagents)
+          : whoNeedsYou(agent.state, null, []),
       transcript
     }
   }

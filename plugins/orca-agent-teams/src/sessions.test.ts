@@ -454,3 +454,66 @@ test('AC37: the launch hook only observes: it hands the event on unchanged', asy
   assert.deepEqual(decision, { kind: 'continue', event })
   await worker.deactivate()
 })
+
+// ---- needs you (AC26 to AC29) ----
+
+const blocked = (terminalId: string, sessionId: string, state = 'blocked') => ({ ...claude(terminalId, sessionId), state })
+
+test('AC26 and AC27: a blocked lead needs the person, and its pending call is shown with secrets masked', async () => {
+  const dir = sandbox()
+  transcript(dir, 's1', leadRow('l1', 1, [bash('c1', 'DB_PASSWORD=hunter2 ./deploy.sh')]))
+  const worker = await mountWorker(main, { host: hostWith([blocked('t1', 's1')]) })
+  await launch(worker, dir)
+  const s = (await worker.request('snapshot.get')).sessions[0]
+  assert.deepEqual(s?.needs, { target: 'lead', call: 'Bash → DB_PASSWORD=••• ./deploy.sh' })
+  assert.equal(JSON.stringify(s).includes('hunter2'), false)
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('AC26: a subagent holding the newest pending call is the one that needs the person', async () => {
+  const dir = sandbox()
+  transcript(dir, 's1', leadRow('l1', 1, [bash('c1', 'sleep 1')]))
+  sub(dir, 's1', 'aqa-1', { name: 'qa' }, reply('q1', 5, 'tool_use', {}, [{ type: 'tool_use', id: 'e1', name: 'Edit', input: { file_path: '/repo/src/app.ts' } }]))
+  const worker = await mountWorker(main, { host: hostWith([blocked('t1', 's1', 'waiting')]) })
+  await launch(worker, dir)
+  assert.deepEqual((await worker.request('snapshot.get')).sessions[0]?.needs, { target: 'aqa-1', call: 'Edit → src/app.ts' })
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('AC26: a working terminal needs nobody', async () => {
+  const dir = sandbox()
+  transcript(dir, 's1', leadRow('l1', 1, [bash('c1', 'ls')]))
+  const worker = await mountWorker(main, { host: hostWith([claude('t1', 's1')]) })
+  await launch(worker, dir)
+  assert.equal((await worker.request('snapshot.get')).sessions[0]?.needs, null)
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('AC29: the need clears within 2 seconds of the agent going back to working, with no request from the panel', async () => {
+  const dir = sandbox()
+  transcript(dir, 's1', leadRow('l1', 1, [bash('c1', 'ls')]))
+  const agents = [blocked('t1', 's1')]
+  const host = mockHost({
+    results: {
+      'workspace.readContext': ctx,
+      'workspace.list': { workspaces: [], truncated: false },
+      'agents.list': () => ({ agents }),
+      'statusBar.update': { ok: true }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  await launch(worker, dir)
+  assert.ok((await worker.request('snapshot.get')).sessions[0]?.needs)
+  const before = worker.posts.length
+  agents[0] = blocked('t1', 's1', 'working')
+  const flipped = Date.now()
+  while (Date.now() - flipped < 2000 && worker.posts.length === before) await new Promise((r) => setTimeout(r, 50))
+  assert.ok(Date.now() - flipped < 2000)
+  const posted = worker.posts.at(-1)?.payload as { sessions: { needs: unknown }[] }
+  assert.equal(posted.sessions[0]?.needs, null)
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})

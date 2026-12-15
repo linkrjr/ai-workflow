@@ -120,6 +120,11 @@ export type SessionView = {
   stateStartedAt: number
   /** The newest of the transcripts' last rows and Orca's last state change. */
   lastActiveAt: number
+  /**
+   * Set while the terminal's agent is blocked or waiting on the person: who holds the call that
+   * waits ("lead" or a subagent's id) and that call, secrets masked, when the transcript has it.
+   */
+  needs: { target: string; call: string | null } | null
   transcript: TranscriptView
 }
 

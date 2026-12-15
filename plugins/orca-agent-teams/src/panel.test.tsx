@@ -57,13 +57,19 @@ test('no empty state once there is an agent', async () => {
 })
 
 type Session = Snapshot['sessions'][number]
-const session = (title: string, transcript: Session['transcript'], state: Session['state'] = 'working'): Session => ({
-  terminalId: title,
+const session = (
+  title: string,
+  transcript: Session['transcript'],
+  state: Session['state'] = 'working',
+  needs: Session['needs'] = null
+): Session => ({
+  terminalId: `term-${title}`,
   title,
   sessionId: `s-${title}`,
   state,
   stateStartedAt: 1,
   lastActiveAt: 1,
+  needs,
   transcript
 })
 const lead = {
@@ -499,6 +505,140 @@ test('with nothing running, finished rows still show under the "No agents" note'
   const view = await open({ ...base, finishedWorkers: [finished()] })
   assert.ok(view.find({ text: 'No agents running in this workspace' }))
   assert.ok(view.find({ type: 'Badge', text: 'Success' }))
+  await view.unmount()
+})
+
+// ---- Needs you and Focus (AC26 to AC29) ----
+
+const needsLead = (call: string | null) => session('Claude A', ok(), 'blocked', { target: 'lead', call })
+const focusHost = (snapshot: Snapshot, focused: string[] = [], result = { focused: true }) =>
+  mockHost({
+    requests: {
+      'snapshot.get': snapshot,
+      'terminal.focus': ({ terminalId }) => {
+        focused.push(terminalId)
+        return result
+      }
+    }
+  })
+
+test('AC26 and AC27: a lead that needs the person turns yellow, says so, and shows the pending call', async () => {
+  const view = await open({ ...base, agents: [agent], sessions: [needsLead('Bash → rm -rf build')] })
+  const box = view.findAll({ type: 'Box' }).find((b) => b.props.background === 'warning')
+  assert.ok(box, 'a yellow box')
+  assert.equal(box?.props.border, 'warning')
+  assert.ok(view.find({ type: 'Badge', text: 'Needs you' }))
+  assert.ok(view.find({ type: 'Code', text: 'Bash → rm -rf build' }))
+  assert.ok(view.find({ text: 'Answer there. This panel never approves.' }))
+  await view.unmount()
+})
+
+test('AC27: when the transcript has no pending call the box says it is waiting in the terminal', async () => {
+  const view = await open({ ...base, agents: [agent], sessions: [needsLead(null)] })
+  assert.ok(view.find({ text: 'Waiting for your answer in the terminal.' }))
+  assert.equal(view.find({ type: 'Code' }), null)
+  await view.unmount()
+})
+
+test('AC26: only the subagent that holds the call is yellow; the lead and the others are not', async () => {
+  const view = await open({
+    ...base,
+    agents: [agent],
+    sessions: [
+      session('Claude A', ok([subagent({ id: 'a1', name: 'backend' }), subagent({ id: 'a2', name: 'qa', current: { label: 'Edit → src/app.ts', at: 5 } })]), 'blocked', {
+        target: 'a2',
+        call: 'Edit → src/app.ts'
+      })
+    ]
+  })
+  assert.equal(view.findAll({ type: 'Box' }).filter((b) => b.props.background === 'warning').length, 1)
+  assert.equal(view.findAll({ type: 'Badge', text: 'Needs you' }).length, 1)
+  assert.ok(view.find({ type: 'Code', text: 'Edit → src/app.ts' }))
+  await view.unmount()
+})
+
+test('AC26: the header counts who needs the person, and a section keeps a ⚠ in its title', async () => {
+  const view = await open({
+    ...base,
+    agents: [agent],
+    sessions: [needsLead('Bash → x'), session('Claude B', ok())],
+    workers: [worker({ key: 'w', state: 'blocked' })]
+  })
+  assert.ok(view.find({ type: 'Badge', text: '2 need you' }))
+  assert.ok(JSON.stringify(view.tree()).includes('⚠ Claude A'))
+  assert.equal(JSON.stringify(view.tree()).includes('⚠ Claude B'), false)
+  assert.ok(view.find({ text: /1 needs you/ }))
+  await view.unmount()
+  const calm = await open({ ...base, agents: [agent], sessions: [session('Claude B', ok())] })
+  assert.equal(calm.find({ text: /need you/ }), null)
+  await calm.unmount()
+})
+
+test('AC26: a worker that needs the person is yellow too, with its pending call when it is Claude', async () => {
+  const transcript: WorkerRow['transcript'] = {
+    status: 'ok',
+    lead: { ...lead, current: { label: 'Bash → git push', at: 1 } },
+    subagents: [],
+    total: { tokens: [1, 1, 1, 1], cost: 0.1 },
+    log: []
+  }
+  const view = await open(withWorkers([worker({ state: 'waiting', agent: 'claude', transcript }), worker({ key: 'calm', workspaceName: 'Quiet' })]))
+  assert.equal(view.findAll({ type: 'Box' }).filter((b) => b.props.background === 'warning').length, 1)
+  assert.ok(view.find({ type: 'Badge', text: 'Needs you' }))
+  assert.ok(view.find({ type: 'Code', text: 'Bash → git push' }))
+  await view.unmount()
+})
+
+test('AC28: the Focus terminal button jumps to the terminal where the person answers, and nothing else', async () => {
+  const focused: string[] = []
+  const snap: Snapshot = { ...base, agents: [agent], sessions: [needsLead('Bash → x')] }
+  const view = await mount(panel, { host: focusHost(snap, focused) })
+  const button = view.find({ type: 'Button', text: 'Focus terminal' })
+  assert.ok(button)
+  assert.equal(button?.props.variant, 'solid')
+  assert.equal(button?.props.tone, 'warning')
+  await view.press({ type: 'Button', text: 'Focus terminal' })
+  assert.deepEqual(focused, ['term-Claude A'])
+  assert.equal(view.findAll({ type: 'Button' }).some((b) => /approve|allow|deny|proceed|yes|no/i.test(b.text)), false)
+  assert.deepEqual(view.host.callsOf('terminal.sendText'), [])
+  await view.unmount()
+})
+
+test('AC28: a needs-you worker without a terminal has no Focus button', async () => {
+  const view = await open(withWorkers([worker({ state: 'blocked', terminalId: null })]))
+  assert.equal(view.find({ type: 'Button', text: /Focus/ }), null)
+  assert.ok(view.find({ text: 'Answer there. This panel never approves.' }))
+  await view.unmount()
+})
+
+test('AC28: when Focus fails the box says so, inline', async () => {
+  const snap: Snapshot = { ...base, agents: [agent], sessions: [needsLead(null)] }
+  const view = await mount(panel, { host: focusHost(snap, [], { focused: false }) })
+  await view.press({ type: 'Button', text: 'Focus terminal' })
+  assert.ok(view.find({ text: "Orca didn't move to that terminal." }))
+  await view.unmount()
+})
+
+test('AC29: the yellow box and badge are gone as soon as the agent is working again', async () => {
+  const view = await open({ ...base, agents: [agent], sessions: [needsLead('Bash → x')] })
+  assert.ok(view.find({ type: 'Badge', text: 'Needs you' }))
+  await view.post('snapshot.changed', { ...base, agents: [agent], sessions: [session('Claude A', ok())] })
+  assert.equal(view.find({ type: 'Badge', text: 'Needs you' }), null)
+  assert.equal(view.findAll({ type: 'Box' }).filter((b) => b.props.background === 'warning').length, 0)
+  assert.equal(view.find({ type: 'Button', text: 'Focus terminal' }), null)
+  assert.equal(view.find({ text: /need you/ }), null)
+  await view.unmount()
+})
+
+test('a section whose transcript is not there yet still shows that its lead needs the person', async () => {
+  const view = await open({
+    ...base,
+    agents: [agent],
+    sessions: [session('Claude A', { status: 'waiting' }, 'blocked', { target: 'lead', call: null })]
+  })
+  assert.ok(view.find({ type: 'Badge', text: 'Needs you' }))
+  assert.ok(view.find({ type: 'Button', text: 'Focus terminal' }))
+  assert.ok(view.find({ type: 'Spinner' }))
   await view.unmount()
 })
 

@@ -25,6 +25,7 @@ import {
 } from 'orca'
 import { formatClock, formatDuration, formatMoney, formatTokens } from './format'
 import { agentIcon, TEAM_ICON } from './icons'
+import { countNeedsYou, isNeedsYou } from './needs'
 import type { FinishedWorker, LogEntry, SessionView, Snapshot, TranscriptView, WorkerAgent } from './protocol'
 
 /** What the worker last reported; null until it answers. */
@@ -53,15 +54,19 @@ export function setup(ctx: PanelContext): void {
 }
 
 function Header({ data }: { data: Snapshot }) {
+  const waiting = countNeedsYou(data)
   return (
-    <Row gap="sm" align="center">
-      {data.settings.icons ? <Image src={TEAM_ICON} alt="" size="xs" /> : null}
-      <Heading level={3}>AGENT TEAMS</Heading>
-      {data.workspace ? (
-        <Text muted size="xs" truncate>
-          {data.workspace.name} · {data.workspace.branch}
-        </Text>
-      ) : null}
+    <Row gap="sm" align="center" justify="between">
+      <Row gap="sm" align="center">
+        {data.settings.icons ? <Image src={TEAM_ICON} alt="" size="xs" /> : null}
+        <Heading level={3}>AGENT TEAMS</Heading>
+        {data.workspace ? (
+          <Text muted size="xs" truncate>
+            {data.workspace.name} · {data.workspace.branch}
+          </Text>
+        ) : null}
+      </Row>
+      {waiting > 0 ? <Badge tone="warning">{waiting} need you</Badge> : null}
     </Row>
   )
 }
@@ -87,13 +92,20 @@ type BoxProps = {
   icon?: string
   /** Team mode: tasks done of planned. */
   tasks?: { done: number; planned: number } | null
+  /** This agent is blocked or waiting on the person: its pending call, and the terminal to answer in. */
+  needs?: { call: string | null; terminalId: string | null }
 }
 
 /** The lead's box and each subagent's: name, status, model, steps, current call, time, tokens. */
 function AgentBox(p: BoxProps) {
   const [inp, out, cacheRead, cacheWrite] = p.tokens
   return (
-    <Box border={p.isLead ? 'accent' : true} padding="sm" gap="xs">
+    <Box
+      border={p.needs ? 'warning' : p.isLead ? 'accent' : true}
+      background={p.needs ? 'warning' : undefined}
+      padding="sm"
+      gap="xs"
+    >
       <Row justify="between" align="center" gap="sm">
         <Row gap="xs" align="center">
           {p.icon ? <Image src={p.icon} alt="" size="xs" /> : null}
@@ -104,7 +116,7 @@ function AgentBox(p: BoxProps) {
             {p.type}
           </Text>
         </Row>
-        <Badge tone={p.badge.tone}>{p.badge.label}</Badge>
+        <Badge tone={p.needs ? 'warning' : p.badge.tone}>{p.needs ? 'Needs you' : p.badge.label}</Badge>
       </Row>
       <Text muted size="xs">
         {p.facts}
@@ -116,7 +128,9 @@ function AgentBox(p: BoxProps) {
         ) : null}
         {p.took ? ` · took ${p.took}` : ''}
       </Text>
-      {p.current ? (
+      {p.needs ? (
+        <NeedsYou call={p.needs.call} terminalId={p.needs.terminalId} />
+      ) : p.current ? (
         <Row gap="xs" align="center" wrap>
           <Code>{p.current.label}</Code>
           <Text muted size="xs">
@@ -162,9 +176,12 @@ const facts = (model: string | null, effort: string | null, steps: number): stri
 const SUB_TONE = { running: 'warning', completed: 'success', failed: 'danger', killed: 'danger' } as const
 const SUB_LABEL = { running: 'Running', completed: 'Completed', failed: 'Failed', killed: 'Killed' } as const
 
-/** The lead's status in words, from what Orca says the terminal is doing. */
-const leadStatus = (state: SessionView['state']): BoxProps['badge'] =>
-  state === 'working'
+/**
+ * The lead's status in words, from what Orca says the terminal is doing. When the person is
+ * needed by a subagent, the lead itself is just working (waiting on it).
+ */
+const leadStatus = (state: SessionView['state'], subagentNeedsYou: boolean): BoxProps['badge'] =>
+  state === 'working' || subagentNeedsYou
     ? { label: 'Working', tone: 'warning' }
     : state === 'done'
       ? { label: 'Idle', tone: 'neutral' }
@@ -222,10 +239,22 @@ function Section({
   runMode: Snapshot['runMode']
 }) {
   const t = session.transcript
-  const title = session.title ?? 'Claude'
+  // A ⚠ in the title survives collapsing the section.
+  const title = `${session.needs ? '⚠ ' : ''}${session.title ?? 'Claude'}`
+  const needsTag = session.needs ? '1 needs you' : null
+  const focus = session.terminalId
   if (t.status !== 'ok') {
     return (
-      <Collapsible title={title} description={runMode ?? undefined} defaultOpen>
+      <Collapsible title={title} description={[runMode, needsTag].filter(Boolean).join(' · ') || undefined} defaultOpen>
+        {session.needs ? (
+          <Box border="warning" background="warning" padding="sm" gap="xs">
+            <Row justify="between" align="center">
+              <Text weight="semibold">Lead</Text>
+              <Badge tone="warning">Needs you</Badge>
+            </Row>
+            <NeedsYou call={null} terminalId={focus} />
+          </Box>
+        ) : null}
         {t.status === 'waiting' ? (
           <Stack gap="sm">
             <Spinner label="Waiting for transcript…" />
@@ -254,7 +283,7 @@ function Section({
   return (
     <Collapsible
       title={title}
-      description={[runMode, `${formatTokens(sumTokens(t.total.tokens))} tokens · ${formatMoney(t.total.cost)}`]
+      description={[runMode, `${formatTokens(sumTokens(t.total.tokens))} tokens · ${formatMoney(t.total.cost)}`, needsTag]
         .filter(Boolean)
         .join(' · ')}
       defaultOpen
@@ -264,13 +293,14 @@ function Section({
           isLead
           name="Lead"
           type="Claude"
-          badge={leadStatus(session.state)}
+          badge={leadStatus(session.state, session.needs !== null && session.needs.target !== 'lead')}
           facts={facts(lead.model, lead.effort, lead.steps)}
           running={taskTime}
           took={took}
           current={lead.current}
           tokens={lead.tokens}
           cost={lead.cost}
+          needs={session.needs?.target === 'lead' ? { call: session.needs.call, terminalId: focus } : undefined}
         />
         {t.subagents.map((s) => (
           <AgentBox
@@ -288,6 +318,7 @@ function Section({
             note={s.error ?? undefined}
             icon={showIcons ? agentIcon(s.type) : undefined}
             tasks={s.tasks}
+            needs={session.needs?.target === s.id ? { call: session.needs.call, terminalId: focus } : undefined}
           />
         ))}
         {showLog ? <SessionLog log={t.log} /> : null}
@@ -309,12 +340,37 @@ async function focusTerminal(terminalId: string): Promise<void> {
   }
 }
 
-function FocusButton({ terminalId }: { terminalId: string }) {
+/** What an agent that needs the person shows: its pending call, a Focus button, and a reminder. */
+function NeedsYou({ call, terminalId }: { call: string | null; terminalId: string | null }) {
+  return (
+    <Stack gap="xs">
+      {call ? (
+        <Code block>{call}</Code>
+      ) : (
+        <Text muted size="xs">
+          Waiting for your answer in the terminal.
+        </Text>
+      )}
+      {terminalId ? <FocusButton terminalId={terminalId} needsYou /> : null}
+      <Text muted size="xs">
+        Answer there. This panel never approves.
+      </Text>
+    </Stack>
+  )
+}
+
+function FocusButton({ terminalId, needsYou }: { terminalId: string; needsYou?: boolean }) {
   const failure = read(focusFailed)
   return (
     <Stack gap="xs">
-      <Button size="xs" icon="terminal" onPress={() => focusTerminal(terminalId)}>
-        Focus
+      <Button
+        size="xs"
+        icon="terminal"
+        variant={needsYou ? 'solid' : undefined}
+        tone={needsYou ? 'warning' : undefined}
+        onPress={() => focusTerminal(terminalId)}
+      >
+        {needsYou ? 'Focus terminal' : 'Focus'}
       </Button>
       {failure?.terminalId === terminalId ? (
         <Text size="xs" tone="danger">
@@ -367,8 +423,11 @@ function ClaudeFacts({ transcript }: { transcript: TranscriptView }) {
 
 function WorkerRow({ w }: { w: WorkerAgent }) {
   const state = WORKER_STATE[w.state]
+  const needs = isNeedsYou(w.state)
+  // What a Claude worker is waiting on, when its transcript has it.
+  const pending = w.transcript?.status === 'ok' ? (w.transcript.lead.current?.label ?? null) : null
   return (
-    <Box border padding="sm" gap="xs">
+    <Box border={needs ? 'warning' : true} background={needs ? 'warning' : undefined} padding="sm" gap="xs">
       <Row justify="between" align="center" gap="sm">
         <Row gap="xs" align="center">
           <Text weight="semibold" truncate>
@@ -386,10 +445,16 @@ function WorkerRow({ w }: { w: WorkerAgent }) {
         </Text>
       ) : null}
       <Text muted size="xs">
-        {state.label === 'Needs you' ? 'Waiting' : state.label} for <RelativeTime at={w.stateStartedAt} format="duration" />
+        {needs ? 'Waiting' : state.label} for <RelativeTime at={w.stateStartedAt} format="duration" />
       </Text>
-      {w.transcript ? <ClaudeFacts transcript={w.transcript} /> : null}
-      {w.terminalId ? <FocusButton terminalId={w.terminalId} /> : null}
+      {needs ? (
+        <NeedsYou call={pending} terminalId={w.terminalId} />
+      ) : (
+        <>
+          {w.transcript ? <ClaudeFacts transcript={w.transcript} /> : null}
+          {w.terminalId ? <FocusButton terminalId={w.terminalId} /> : null}
+        </>
+      )}
     </Box>
   )
 }
