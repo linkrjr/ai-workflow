@@ -21,6 +21,9 @@ export function readSettings(raw: Record<string, unknown>): Settings {
   return { icons: raw.iconsOn !== false, log: raw.logOn !== false }
 }
 
+/** Orca names each agent kind; Claude's is "claude". */
+export const isClaude = (agent: { agent: string | null }): boolean => /claude/i.test(agent.agent ?? '')
+
 export function toAgent(raw: RawAgent): OrcaAgent {
   return {
     terminalId: raw.terminalId ?? null,
@@ -34,7 +37,7 @@ export function toAgent(raw: RawAgent): OrcaAgent {
 }
 
 export function emptySnapshot(settings: Settings): Snapshot {
-  return { workspace: null, settings, agents: [], workers: [], error: null, staleSince: null }
+  return { workspace: null, settings, agents: [], sessions: [], workers: [], error: null, staleSince: null }
 }
 
 type ListedWorkspace = {
@@ -92,6 +95,7 @@ export async function readOrcaState(host: Host, settings: Settings): Promise<Sna
     workspace: { id: focused?.id ?? ctx.workspaceId ?? null, name: ctx.displayName, branch: ctx.branch },
     settings,
     agents,
+    sessions: [],
     workers,
     error: null,
     staleSince: null

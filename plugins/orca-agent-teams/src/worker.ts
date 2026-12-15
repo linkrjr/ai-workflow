@@ -1,20 +1,33 @@
 // The plugin's worker. It runs while the plugin is enabled (it owns a status bar item), reads
 // Orca's state every 2 seconds, and tells every open panel when what it shows changed.
 // It never writes to a transcript, to tmp/team or to any file in a workspace.
+import { homedir } from 'node:os'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { DEFAULT_SETTINGS, emptySnapshot, readOrcaState, readSettings } from './orca-state'
+import { DEFAULT_SETTINGS, emptySnapshot, isClaude, readOrcaState, readSettings } from './orca-state'
 import type { Snapshot } from './protocol'
+import { Sessions } from './sessions'
+import { configRoots } from './transcript-files'
 
 const REFRESH_MS = 2000
+const CONFIG_DIRS = 'configDirs'
 
-export default function activate(orca: OrcaWorkerApi): void {
+export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   let last: Snapshot = emptySnapshot(DEFAULT_SETTINGS)
   let inFlight: Promise<Snapshot> | null = null
+
+  // Every CLAUDE_CONFIG_DIR Orca launched an agent with, kept across restarts: their transcripts
+  // live in <dir>/projects.
+  const stored = await orca.storage.get(CONFIG_DIRS)
+  const configDirs = new Set<string>(Array.isArray(stored) ? stored.filter((d): d is string => typeof d === 'string') : [])
+  const sessions = new Sessions(() => configRoots(homedir(), configDirs))
 
   async function build(): Promise<Snapshot> {
     const settings = readSettings(await orca.settings.get())
     try {
-      return await readOrcaState(orca.host, settings)
+      const state = await readOrcaState(orca.host, settings)
+      const claude = state.agents.filter(isClaude)
+      sessions.keep(new Set(claude.flatMap((a) => (a.sessionId ? [a.sessionId] : []))))
+      return { ...state, sessions: claude.map((a) => sessions.session(a)) }
     } catch (error) {
       // Orca's agent list failed: keep the last data, mark it stale, and say why.
       const code = (error as { code?: string }).code ?? 'unavailable'
@@ -45,6 +58,14 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('snapshot.get', refresh)
   const subscriptions = [
+    orca.hooks.on('agent.launch.before', (event, next) => {
+      const dir = event.env.CLAUDE_CONFIG_DIR
+      if (dir && !configDirs.has(dir)) {
+        configDirs.add(dir)
+        void orca.storage.set(CONFIG_DIRS, [...configDirs])
+      }
+      return next(event)
+    }),
     orca.events.on('workspace.changed', () => void refresh()),
     orca.events.on('agent.status.changed', () => void refresh()),
     // A toggle in Orca's Settings reaches the open panel without a reload.

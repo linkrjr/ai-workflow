@@ -24,6 +24,9 @@
       { "on": "workspace.changed" },
       { "on": "agent.status.changed" }
     ],
+    "hooks": [
+      { "event": "agent.launch.before" }
+    ],
     "settings": [
       {
         "key": "iconsOn",
