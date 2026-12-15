@@ -1,6 +1,6 @@
 // Finds Claude transcripts on disk and reads them as they grow. Read-only: this file opens
 // files with flag 'r' and never writes, renames or deletes anything.
-import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
 import { feed, newTranscript, type TranscriptState } from './transcript'
 
 const join = (...parts: string[]): string => parts.join('/').replace(/\/{2,}/g, '/')
@@ -53,6 +53,42 @@ export function findTranscript(sessionId: string, roots: readonly string[]): str
     }
   }
   return null
+}
+
+/** What `agent-<id>.meta.json` says about a subagent; every field is optional. */
+export type SubagentMeta = {
+  name?: string
+  description?: string
+  agentType?: string
+  spawnedAgentType?: string
+  customAgentType?: string
+  spawnDepth?: number
+}
+
+/**
+ * The subagent transcripts of a lead: `<session id>/subagents/agent-<id>.jsonl` beside the lead's
+ * `<session id>.jsonl`. Empty until the first subagent is spawned.
+ */
+export function listSubagents(leadPath: string): { id: string; file: string; meta: SubagentMeta }[] {
+  const dir = join(leadPath.replace(/\.jsonl$/, ''), 'subagents')
+  let names: string[]
+  try {
+    names = readdirSync(dir).sort()
+  } catch {
+    return []
+  }
+  return names.flatMap((name) => {
+    const m = /^agent-(.+)\.jsonl$/.exec(name)
+    if (!m) return []
+    let meta: SubagentMeta = {}
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(join(dir, `agent-${m[1]}.meta.json`), 'utf8'))
+      if (parsed && typeof parsed === 'object') meta = parsed as SubagentMeta
+    } catch {
+      // no meta (yet), or not JSON: the subagent is still listed
+    }
+    return [{ id: m[1]!, file: join(dir, name), meta }]
+  })
 }
 
 export class TranscriptError extends Error {

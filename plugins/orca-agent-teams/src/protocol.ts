@@ -24,17 +24,52 @@ export type LeadView = {
   effort: string | null
   steps: number
   /** [in, out, cache read, cache write] */
-  tokens: [number, number, number, number]
+  tokens: Tokens4
   /** Dollars, from the same price table as the Claude Code pane. */
   cost: number
   /** The tool call running now, secrets masked. */
   current: { label: string; at: number } | null
+  /** When the person's latest prompt started the current task. */
+  taskStartedAt: number | null
+  /** The newest row of the transcript. */
+  lastAt: number | null
+}
+
+export type Tokens4 = [number, number, number, number]
+
+/** An in-process subagent of a lead. */
+export type SubagentView = {
+  id: string
+  name: string
+  type: string
+  status: 'running' | 'completed' | 'failed' | 'killed'
+  model: string | null
+  effort: string | null
+  steps: number
+  tokens: Tokens4
+  cost: number
+  current: { label: string; at: number } | null
+  /** First row of its transcript, null until it has one. */
+  spawnedAt: number | null
+  /** Last row of its transcript once it is no longer running. */
+  endedAt: number | null
+  /** The newest row of its transcript. */
+  lastAt: number | null
+  /** Set when its transcript can't be read. */
+  error: string | null
 }
 
 export type TranscriptView =
   | { status: 'waiting' }
   | { status: 'error'; message: string }
-  | { status: 'ok'; lead: LeadView }
+  | {
+      status: 'ok'
+      lead: LeadView
+      /** In spawn order, finished ones included. */
+      subagents: SubagentView[]
+      /** Across the lead and its subagents. */
+      total: { tokens: Tokens4; cost: number }
+    }
 
 /** One Claude terminal of the focused workspace. */
 export type SessionView = {
@@ -43,10 +78,12 @@ export type SessionView = {
   sessionId: string | null
   state: OrcaAgent['state']
   stateStartedAt: number
+  /** The newest of the transcripts' last rows and Orca's last state change. */
+  lastActiveAt: number
   transcript: TranscriptView
 }
 
-/** Everything the panel draws, rebuilt by the worker every 2 seconds and on Orca's events. */
+/** Everything the panel draws, rebuilt by the worker every second and on Orca's events. */
 export type Snapshot = {
   /** The focused workspace; null when none is focused. */
   workspace: { id: string | null; name: string; branch: string } | null

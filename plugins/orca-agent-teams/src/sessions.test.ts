@@ -135,15 +135,17 @@ test('AC11: an unreadable transcript is an error in its own section; the others 
   const worker = await mountWorker(main, { host: hostWith([claude('t1', 'bad'), claude('t2', 'good')]) })
   await launch(worker, dir)
   const one = await worker.request('snapshot.get')
-  assert.deepEqual(one.sessions.map((s) => s.transcript.status), ['error', 'ok'])
-  const err = one.sessions[0]?.transcript
+  const of = (snap: typeof one, terminalId: string) => snap.sessions.find((s) => s.terminalId === terminalId)?.transcript
+  assert.equal(of(one, 't1')?.status, 'error')
+  assert.equal(of(one, 't2')?.status, 'ok')
+  const err = of(one, 't1')
   assert.match(err?.status === 'error' ? err.message : '', /parse/i)
 
   appendFileSync(good, message('m2', 10))
   const two = await worker.request('snapshot.get')
-  const ok = two.sessions[1]?.transcript
+  const ok = of(two, 't2')
   assert.equal(ok?.status === 'ok' ? ok.lead.steps : -1, 2)
-  assert.equal(two.sessions[0]?.transcript.status, 'error')
+  assert.equal(of(two, 't1')?.status, 'error')
   await worker.deactivate()
   rmSync(dir, { recursive: true, force: true })
 })
@@ -156,6 +158,188 @@ test('AC11: the error clears once the transcript can be read again', async () =>
   assert.equal((await worker.request('snapshot.get')).sessions[0]?.transcript.status, 'error')
   writeFileSync(file, message('m1', 10))
   assert.equal((await worker.request('snapshot.get')).sessions[0]?.transcript.status, 'ok')
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+// ---- subagents (AC6 to AC9, AC14) ----
+
+const sub = (
+  configDir: string,
+  sessionId: string,
+  id: string,
+  meta: Record<string, unknown>,
+  rows: string
+): string => {
+  const dir = join(configDir, 'projects', '-repo', sessionId, 'subagents')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, `agent-${id}.meta.json`), JSON.stringify(meta))
+  const file = join(dir, `agent-${id}.jsonl`)
+  writeFileSync(file, rows)
+  return file
+}
+const reply = (id: string, s: number, stop: string, extra: Record<string, unknown> = {}, content: unknown[] = []) =>
+  JSON.stringify({
+    type: 'assistant',
+    timestamp: new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString(),
+    effort: 'low',
+    message: {
+      id,
+      model: 'claude-haiku-4-5',
+      content,
+      stop_reason: stop,
+      usage: { input_tokens: 1000, output_tokens: 1000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+    },
+    ...extra
+  }) + '\n'
+const bash = (id: string, command: string) => ({ type: 'tool_use', id, name: 'Bash', input: { command } })
+const toolResult = (id: string, s: number, isError = false) =>
+  JSON.stringify({
+    type: 'user',
+    timestamp: new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString(),
+    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'x', is_error: isError }] }
+  }) + '\n'
+const leadRow = (id: string, s: number, content: unknown[], stop = 'tool_use') =>
+  reply(id, s, stop, {}, content).replace('claude-haiku-4-5', 'claude-opus-5-5')
+
+const sessionOf = async (worker: Awaited<ReturnType<typeof mountWorker>>) => {
+  const t = (await worker.request('snapshot.get')).sessions[0]?.transcript
+  if (t?.status !== 'ok') throw new Error(`transcript is ${t?.status}`)
+  return t
+}
+
+test('AC6: each subagent gets a box with name, type, model, effort, steps and its current call', async () => {
+  const dir = sandbox()
+  transcript(dir, 's1', leadRow('l1', 1, []))
+  sub(dir, 's1', 'abackend-1', { name: 'backend', agentType: 'backend', spawnedAgentType: 'ai-workflow:backend-engineer', spawnDepth: 0 },
+    reply('a1', 2, 'tool_use', {}, [bash('c1', 'npm test')]) + reply('a2', 3, 'tool_use', {}, [bash('c2', 'API_KEY=zz npm run build')]) + toolResult('c1', 4))
+  const worker = await mountWorker(main, { host: hostWith([claude('t1', 's1')]) })
+  await launch(worker, dir)
+  const t = await sessionOf(worker)
+  assert.equal(t.subagents.length, 1)
+  const s = t.subagents[0]!
+  assert.equal(s.name, 'backend')
+  assert.equal(s.type, 'ai-workflow:backend-engineer')
+  assert.equal(s.status, 'running')
+  assert.equal(s.model, 'HAIKU 4.5')
+  assert.equal(s.effort, 'low')
+  assert.equal(s.steps, 2)
+  assert.equal(s.current?.label, 'Bash → API_KEY=••• npm run build')
+  assert.equal(s.spawnedAt, Date.UTC(2026, 0, 1, 0, 0, 2))
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('AC6 and AC8: completed, failed and killed subagents keep their box with final status and duration', async () => {
+  const dir = sandbox()
+  transcript(
+    dir,
+    's1',
+    leadRow('l1', 1, [{ type: 'tool_use', id: 'stop1', name: 'TaskStop', input: { task_id: 'gone' } }]) + toolResult('stop1', 30)
+  )
+  sub(dir, 's1', 'adone-1', { name: 'done' }, reply('d1', 10, 'end_turn') )
+  sub(dir, 's1', 'abroke-1', { name: 'broke' }, reply('b1', 11, 'tool_use', {}, [bash('c1', 'x')]) + reply('b2', 12, 'stop_sequence', { isApiErrorMessage: true }).replace('claude-haiku-4-5', '<synthetic>'))
+  sub(dir, 's1', 'agone-1', { name: 'gone' }, reply('g1', 13, 'tool_use', {}, [bash('c1', 'sleep 99')]))
+  const worker = await mountWorker(main, { host: hostWith([claude('t1', 's1')]) })
+  await launch(worker, dir)
+  const t = await sessionOf(worker)
+  const by = Object.fromEntries(t.subagents.map((s) => [s.name, s]))
+  assert.equal(by.done?.status, 'completed')
+  assert.equal(by.done?.endedAt, Date.UTC(2026, 0, 1, 0, 0, 10))
+  assert.equal(by.broke?.status, 'failed')
+  assert.equal(by.gone?.status, 'killed')
+  assert.equal(by.gone?.current, null)
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('AC8: a finished subagent stays in the section while the lead terminal is open, then goes with it (AC9)', async () => {
+  const dir = sandbox()
+  transcript(dir, 's1', leadRow('l1', 1, []))
+  sub(dir, 's1', 'adone-1', { name: 'done' }, reply('d1', 10, 'end_turn'))
+  const host = hostWith([claude('t1', 's1')])
+  const worker = await mountWorker(main, { host })
+  await launch(worker, dir)
+  assert.equal((await sessionOf(worker)).subagents[0]?.status, 'completed')
+  assert.equal((await sessionOf(worker)).subagents[0]?.status, 'completed')
+  host.respond('agents.list', { agents: [] })
+  assert.deepEqual((await worker.request('snapshot.get')).sessions, [])
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('subagents are listed in spawn order, and nested ones are left out', async () => {
+  const dir = sandbox()
+  transcript(dir, 's1', leadRow('l1', 1, []))
+  sub(dir, 's1', 'azzz-1', { name: 'first' }, reply('a1', 5, 'tool_use'))
+  sub(dir, 's1', 'aaaa-1', { name: 'second' }, reply('a1', 9, 'tool_use'))
+  sub(dir, 's1', 'anested-1', { name: 'nested', spawnDepth: 1 }, reply('a1', 6, 'tool_use'))
+  const worker = await mountWorker(main, { host: hostWith([claude('t1', 's1')]) })
+  await launch(worker, dir)
+  assert.deepEqual((await sessionOf(worker)).subagents.map((s) => s.name), ['first', 'second'])
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('AC14: the section total adds the lead and every subagent, tokens and cost', async () => {
+  const dir = sandbox()
+  transcript(dir, 's1', leadRow('l1', 1, [])) // opus 5.5: 1000 in, 1000 out
+  sub(dir, 's1', 'a1-1', { name: 'one' }, reply('a1', 2, 'end_turn')) // haiku 4.5: 1000 in, 1000 out
+  sub(dir, 's1', 'a2-1', { name: 'two' }, reply('a2', 3, 'end_turn'))
+  const worker = await mountWorker(main, { host: hostWith([claude('t1', 's1')]) })
+  await launch(worker, dir)
+  const t = await sessionOf(worker)
+  assert.deepEqual(t.total.tokens, [3000, 3000, 0, 0])
+  const opus = (1000 * 4 + 1000 * 20) / 1e6
+  const haiku = (1000 * 1 + 1000 * 5) / 1e6
+  assert.ok(Math.abs(t.total.cost - (opus + 2 * haiku)) < 1e-12)
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('AC5: the lead reports the start of the current task from the person\'s latest prompt', async () => {
+  const dir = sandbox()
+  transcript(
+    dir,
+    's1',
+    JSON.stringify({ type: 'user', timestamp: '2026-01-01T00:00:07Z', message: { role: 'user', content: 'do it' } }) + '\n' + leadRow('l1', 9, [])
+  )
+  const worker = await mountWorker(main, { host: hostWith([claude('t1', 's1')]) })
+  await launch(worker, dir)
+  const lead = (await sessionOf(worker)).lead
+  assert.equal(lead.taskStartedAt, Date.UTC(2026, 0, 1, 0, 0, 7))
+  assert.equal(lead.lastAt, Date.UTC(2026, 0, 1, 0, 0, 9))
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('AC4: sections are ordered most recently active first', async () => {
+  const dir = sandbox()
+  transcript(dir, 'old', leadRow('l1', 100, []))
+  transcript(dir, 'new', leadRow('l1', 500, []))
+  const oldAgent = { ...claude('t-old', 'old'), stateStartedAt: 100_000 }
+  const newAgent = { ...claude('t-new', 'new'), stateStartedAt: 100_000 }
+  const worker = await mountWorker(main, { host: hostWith([oldAgent, newAgent]) })
+  await launch(worker, dir)
+  const snap = await worker.request('snapshot.get')
+  assert.deepEqual(snap.sessions.map((s) => s.terminalId), ['t-new', 't-old'])
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('AC7 and AC35: a subagent spawned while the panel is open reaches it within 2 seconds, by itself', async () => {
+  const dir = sandbox()
+  transcript(dir, 's1', leadRow('l1', 1, []))
+  const worker = await mountWorker(main, { host: hostWith([claude('t1', 's1')]) })
+  await launch(worker, dir)
+  await worker.request('snapshot.get')
+  const before = worker.posts.length
+  sub(dir, 's1', 'anew-1', { name: 'fresh' }, reply('a1', 2, 'tool_use'))
+  const spawned = Date.now()
+  while (Date.now() - spawned < 2000 && worker.posts.length === before) await new Promise((r) => setTimeout(r, 50))
+  const posted = worker.posts.at(-1)?.payload as { sessions: { transcript: { status: string; subagents?: { name: string }[] } }[] }
+  assert.ok(Date.now() - spawned < 2000)
+  assert.deepEqual(posted.sessions[0]?.transcript.subagents?.map((s) => s.name), ['fresh'])
   await worker.deactivate()
   rmSync(dir, { recursive: true, force: true })
 })

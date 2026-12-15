@@ -105,6 +105,58 @@ test('keeps the input of task and agent calls, and nothing else', () => {
   assert.equal('input' in (t.calls[1] as object), false)
 })
 
+const prompt = (content: unknown, s: number, extra: Record<string, unknown> = {}) => ({
+  type: 'user',
+  timestamp: at(s),
+  message: { role: 'user', content },
+  ...extra
+})
+
+test('AC5: the current task starts at the person\'s latest prompt', () => {
+  const t = newTranscript()
+  feed(t, prompt('first', 10))
+  feed(t, assistant('m1', [toolUse('c1', 'Bash', { command: 'ls' })], { s: 11 }))
+  feed(t, result('c1', false, 12))
+  assert.equal(t.promptAt, Date.parse(at(10)))
+  feed(t, prompt([{ type: 'text', text: 'second' }], 20))
+  assert.equal(t.promptAt, Date.parse(at(20)))
+})
+
+test('AC5: tool results, meta rows and engine-tagged messages do not start a task', () => {
+  const t = newTranscript()
+  feed(t, prompt('real', 10))
+  feed(t, result('c1', false, 12))
+  feed(t, prompt('caveat', 13, { isMeta: true }))
+  feed(t, prompt('<task-notification>done</task-notification>', 14))
+  feed(t, prompt('<teammate-message teammate_id="x">hi</teammate-message>', 15))
+  assert.equal(t.promptAt, Date.parse(at(10)))
+})
+
+test('an API error row marks the agent failed until it answers again', () => {
+  const t = newTranscript()
+  feed(t, assistant('m1', [toolUse('c1', 'Bash', { command: 'ls' })]))
+  assert.equal(t.failed, false)
+  feed(t, { ...assistant('m2', [], { model: '<synthetic>' }), isApiErrorMessage: true })
+  assert.equal(t.failed, true)
+  feed(t, assistant('m3', [], { stop: 'end_turn' }))
+  assert.equal(t.failed, false)
+})
+
+test('a refusal stop is a failure', () => {
+  const t = newTranscript()
+  feed(t, assistant('m1', [], { stop: 'refusal' }))
+  assert.equal(t.failed, true)
+})
+
+test('an interrupted turn is recorded', () => {
+  const t = newTranscript()
+  feed(t, assistant('m1', [toolUse('c1', 'Bash', { command: 'sleep 9' })]))
+  feed(t, prompt([{ type: 'text', text: '[Request interrupted by user for tool use]' }], 5))
+  assert.equal(t.interrupted, true)
+  feed(t, assistant('m2', [], { s: 6 }))
+  assert.equal(t.interrupted, false)
+})
+
 test('a user text row and unknown row types change nothing', () => {
   const t = newTranscript()
   feed(t, { type: 'user', timestamp: at(1), message: { role: 'user', content: 'hello' } })

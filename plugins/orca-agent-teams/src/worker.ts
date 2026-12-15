@@ -1,5 +1,5 @@
 // The plugin's worker. It runs while the plugin is enabled (it owns a status bar item), reads
-// Orca's state every 2 seconds, and tells every open panel when what it shows changed.
+// Orca's state every second, and tells every open panel when what it shows changed.
 // It never writes to a transcript, to tmp/team or to any file in a workspace.
 import { homedir } from 'node:os'
 import type { OrcaWorkerApi } from 'orca/worker'
@@ -8,7 +8,8 @@ import type { Snapshot } from './protocol'
 import { Sessions } from './sessions'
 import { configRoots } from './transcript-files'
 
-const REFRESH_MS = 2000
+// Every second: a subagent spawned, or a state change, shows within the 2 seconds AC7 and AC35 allow.
+const REFRESH_MS = 1000
 const CONFIG_DIRS = 'configDirs'
 
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
@@ -27,7 +28,9 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       const state = await readOrcaState(orca.host, settings)
       const claude = state.agents.filter(isClaude)
       sessions.keep(new Set(claude.flatMap((a) => (a.sessionId ? [a.sessionId] : []))))
-      return { ...state, sessions: claude.map((a) => sessions.session(a)) }
+      // Most recently active first; a tie keeps Orca's order.
+      const views = claude.map((a) => sessions.session(a)).sort((a, b) => b.lastActiveAt - a.lastActiveAt)
+      return { ...state, sessions: views }
     } catch (error) {
       // Orca's agent list failed: keep the last data, mark it stale, and say why.
       const code = (error as { code?: string }).code ?? 'unavailable'
@@ -74,6 +77,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   void orca.host.call('statusBar.update', { id: 'running', visible: false })
   const timer = setInterval(() => void refresh(), REFRESH_MS)
+  // Orca's connection keeps the worker alive; the timer alone must not.
+  ;(timer as { unref?: () => void }).unref?.()
 
   stop = () => {
     clearInterval(timer)

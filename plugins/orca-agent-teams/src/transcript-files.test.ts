@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { assert, test } from 'orca/testing'
-import { configRoots, findTranscript, TranscriptReader } from './transcript-files'
+import { configRoots, findTranscript, listSubagents, TranscriptReader } from './transcript-files'
 
 const sandbox = (): string => mkdtempSync(join(tmpdir(), 'agent-teams-'))
 const row = (id: string, out: number) =>
@@ -55,6 +55,25 @@ test('findTranscript refuses a session id that is a path', () => {
   assert.equal(findTranscript('../p/secret', [a]), null)
   assert.equal(findTranscript('', [a]), null)
   rmSync(a, { recursive: true, force: true })
+})
+
+test('AC7: lists a session\'s subagent transcripts with their meta, and nothing before they exist', () => {
+  const dir = sandbox()
+  const lead = join(dir, 'proj', 'sess-1.jsonl')
+  mkdirSync(join(dir, 'proj'), { recursive: true })
+  writeFileSync(lead, '')
+  assert.deepEqual(listSubagents(lead), [])
+  mkdirSync(join(dir, 'proj', 'sess-1', 'subagents'), { recursive: true })
+  writeFileSync(join(dir, 'proj', 'sess-1', 'subagents', 'agent-aeng-abc.jsonl'), '')
+  writeFileSync(join(dir, 'proj', 'sess-1', 'subagents', 'agent-aeng-abc.meta.json'), '{"name":"eng","agentType":"eng","spawnDepth":0}')
+  writeFileSync(join(dir, 'proj', 'sess-1', 'subagents', 'agent-bad-1.jsonl'), '')
+  writeFileSync(join(dir, 'proj', 'sess-1', 'subagents', 'agent-bad-1.meta.json'), 'not json')
+  writeFileSync(join(dir, 'proj', 'sess-1', 'subagents', 'notes.txt'), '')
+  const found = listSubagents(lead)
+  assert.deepEqual(found.map((s) => s.id), ['aeng-abc', 'bad-1'])
+  assert.deepEqual(found.find((s) => s.id === 'aeng-abc')?.meta, { name: 'eng', agentType: 'eng', spawnDepth: 0 })
+  assert.deepEqual(found.find((s) => s.id === 'bad-1')?.meta, {})
+  rmSync(dir, { recursive: true, force: true })
 })
 
 test('the reader reads only what was appended since the last poll', () => {

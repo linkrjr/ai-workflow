@@ -2,6 +2,7 @@
 import {
   atom,
   Badge,
+  Box,
   Button,
   Callout,
   Code,
@@ -9,8 +10,10 @@ import {
   EmptyState,
   Heading,
   Image,
+  KeyValue,
   plugin,
   read,
+  RelativeTime,
   Row,
   set,
   Skeleton,
@@ -19,7 +22,7 @@ import {
   Text,
   type PanelContext
 } from 'orca'
-import { formatMoney, formatTokens } from './format'
+import { formatDuration, formatMoney, formatTokens } from './format'
 import type { SessionView, Snapshot } from './protocol'
 
 /** What the worker last reported; null until it answers. */
@@ -61,31 +64,161 @@ function Header({ data }: { data: Snapshot }) {
   )
 }
 
-/** One Claude terminal. T3 grows this into the lead box, subagent boxes and the session log. */
+const sumTokens = (tokens: readonly number[]): number => tokens.reduce((a, b) => a + b, 0)
+
+type BoxProps = {
+  name: string
+  type: string
+  badge: { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' }
+  /** "model · effort · N steps", without the time. */
+  facts: string
+  /** The running time, live: shown as "<label> <time>". */
+  running?: { label: string; since: number }
+  /** A finished agent's duration, as plain text. */
+  took?: string
+  current: { label: string; at: number } | null
+  tokens: readonly number[]
+  cost: number
+  isLead: boolean
+  note?: string
+}
+
+/** The lead's box and each subagent's: name, status, model, steps, current call, time, tokens. */
+function AgentBox(p: BoxProps) {
+  const [inp, out, cacheRead, cacheWrite] = p.tokens
+  return (
+    <Box border={p.isLead ? 'accent' : true} padding="sm" gap="xs">
+      <Row justify="between" align="center" gap="sm">
+        <Row gap="xs" align="center">
+          <Text weight="semibold" truncate>
+            {p.name}
+          </Text>
+          <Text muted size="xs" truncate>
+            {p.type}
+          </Text>
+        </Row>
+        <Badge tone={p.badge.tone}>{p.badge.label}</Badge>
+      </Row>
+      <Text muted size="xs">
+        {p.facts}
+        {p.running ? (
+          <>
+            {' · '}
+            {p.running.label} <RelativeTime at={p.running.since} format="duration" />
+          </>
+        ) : null}
+        {p.took ? ` · took ${p.took}` : ''}
+      </Text>
+      {p.current ? (
+        <Row gap="xs" align="center" wrap>
+          <Code>{p.current.label}</Code>
+          <Text muted size="xs">
+            for <RelativeTime at={p.current.at} format="duration" />
+          </Text>
+        </Row>
+      ) : null}
+      {p.note ? (
+        <Text size="xs" tone="danger">
+          {p.note}
+        </Text>
+      ) : null}
+      <Collapsible title={`${formatTokens(sumTokens(p.tokens))} tokens · ${formatMoney(p.cost)}`}>
+        <KeyValue
+          items={[
+            { label: 'In', value: formatTokens(inp ?? 0) },
+            { label: 'Out', value: formatTokens(out ?? 0) },
+            { label: 'Cache read', value: formatTokens(cacheRead ?? 0) },
+            { label: 'Cache write', value: formatTokens(cacheWrite ?? 0) },
+            { label: 'Cost', value: formatMoney(p.cost) }
+          ]}
+        />
+      </Collapsible>
+    </Box>
+  )
+}
+
+const facts = (model: string | null, effort: string | null, steps: number): string =>
+  [model, effort, `${steps} steps`].filter(Boolean).join(' · ')
+
+const SUB_TONE = { running: 'warning', completed: 'success', failed: 'danger', killed: 'danger' } as const
+const SUB_LABEL = { running: 'Running', completed: 'Completed', failed: 'Failed', killed: 'Killed' } as const
+
+/** The lead's status in words, from what Orca says the terminal is doing. */
+const leadStatus = (state: SessionView['state']): BoxProps['badge'] =>
+  state === 'working'
+    ? { label: 'Working', tone: 'warning' }
+    : state === 'done'
+      ? { label: 'Idle', tone: 'neutral' }
+      : { label: 'Needs you', tone: 'warning' }
+
+/** One Claude terminal: a collapsible with the lead box, then the subagent boxes in spawn order. */
 function Section({ session }: { session: SessionView }) {
   const t = session.transcript
+  const title = session.title ?? 'Claude'
+  if (t.status !== 'ok') {
+    return (
+      <Collapsible title={title} defaultOpen>
+        {t.status === 'waiting' ? (
+          <Stack gap="sm">
+            <Spinner label="Waiting for transcript…" />
+            <Skeleton shape="text" lines={2} label="Waiting for transcript" />
+          </Stack>
+        ) : (
+          <Callout tone="danger" title="Can't read this transcript">
+            <Text size="sm">{t.message}</Text>
+          </Callout>
+        )}
+      </Collapsible>
+    )
+  }
+  const { lead } = t
+  const isWorking = session.state === 'working'
+  const taskTime =
+    lead.taskStartedAt === null
+      ? undefined
+      : isWorking
+        ? { label: 'task', since: lead.taskStartedAt }
+        : undefined
+  const took =
+    !isWorking && lead.taskStartedAt !== null && lead.lastAt !== null
+      ? formatDuration(lead.lastAt - lead.taskStartedAt)
+      : undefined
   return (
-    <Collapsible title={session.title ?? 'Claude'} defaultOpen>
-      {t.status === 'waiting' ? (
-        <Stack gap="sm">
-          <Spinner label="Waiting for transcript…" />
-          <Skeleton shape="text" lines={2} label="Waiting for transcript" />
-        </Stack>
-      ) : t.status === 'error' ? (
-        <Callout tone="danger" title="Can't read this transcript">
-          <Text size="sm">{t.message}</Text>
-        </Callout>
-      ) : (
-        <Stack gap="xs">
-          <Text muted size="xs">
-            {[t.lead.model, t.lead.effort, `${t.lead.steps} steps`].filter(Boolean).join(' · ')}
-          </Text>
-          {t.lead.current ? <Code>{t.lead.current.label}</Code> : null}
-          <Text muted size="xs">
-            {formatTokens(t.lead.tokens.reduce((a, b) => a + b, 0))} tokens · {formatMoney(t.lead.cost)}
-          </Text>
-        </Stack>
-      )}
+    <Collapsible
+      title={title}
+      description={`${formatTokens(sumTokens(t.total.tokens))} tokens · ${formatMoney(t.total.cost)}`}
+      defaultOpen
+    >
+      <Stack gap="sm">
+        <AgentBox
+          isLead
+          name="Lead"
+          type="Claude"
+          badge={leadStatus(session.state)}
+          facts={facts(lead.model, lead.effort, lead.steps)}
+          running={taskTime}
+          took={took}
+          current={lead.current}
+          tokens={lead.tokens}
+          cost={lead.cost}
+        />
+        {t.subagents.map((s) => (
+          <AgentBox
+            key={s.id}
+            isLead={false}
+            name={s.name}
+            type={s.type}
+            badge={{ label: SUB_LABEL[s.status], tone: SUB_TONE[s.status] }}
+            facts={facts(s.model, s.effort, s.steps)}
+            running={s.status === 'running' && s.spawnedAt !== null ? { label: 'running', since: s.spawnedAt } : undefined}
+            took={s.status !== 'running' && s.spawnedAt !== null && s.endedAt !== null ? formatDuration(s.endedAt - s.spawnedAt) : undefined}
+            current={s.current}
+            tokens={s.tokens}
+            cost={s.cost}
+            note={s.error ?? undefined}
+          />
+        ))}
+      </Stack>
     </Collapsible>
   )
 }

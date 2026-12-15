@@ -17,6 +17,12 @@ export type TranscriptState = {
   lastAt: number | null
   /** `stop_reason` of the newest assistant message: "end_turn" once the agent answered. */
   lastStop: string | null
+  /** When the person last gave this agent a prompt: where "time on the current task" starts. */
+  promptAt: number | null
+  /** The newest turn ended in an API error or a refusal. */
+  failed: boolean
+  /** The newest turn was cut short by the person ("[Request interrupted by user]"). */
+  interrupted: boolean
   /** Every tool call, oldest first; the newest 500 only. */
   calls: Call[]
   /** Task and agent tool calls keep their input and are never dropped. */
@@ -39,6 +45,9 @@ export const newTranscript = (): TranscriptState => ({
   firstAt: null,
   lastAt: null,
   lastStop: null,
+  promptAt: null,
+  failed: false,
+  interrupted: false,
   calls: [],
   taskCalls: [],
   results: {},
@@ -94,9 +103,15 @@ function countUsage(t: TranscriptState, id: string, model: string, usage: Row | 
 export function feed(t: TranscriptState, row: Row): void {
   if (row.type === 'assistant' && row.message && typeof row.message === 'object') {
     const msg = row.message as Row
-    if (msg.model === '<synthetic>') return
     const at = time(row)
     touch(t, at)
+    if (msg.model === '<synthetic>') {
+      // Claude Code writes its own error notices as synthetic assistant rows.
+      if (row.isApiErrorMessage === true) t.failed = true
+      return
+    }
+    t.failed = msg.stop_reason === 'refusal'
+    t.interrupted = false
     const model = shortName(String(msg.model ?? ''))
     if (msg.model) t.model = model
     if (typeof row.effort === 'string') t.effort = row.effort
@@ -117,13 +132,23 @@ export function feed(t: TranscriptState, row: Row): void {
     }
     return
   }
-  if (row.type === 'user' && Array.isArray(row.message?.content)) {
+  if (row.type === 'user' && row.message) {
     const at = time(row)
     touch(t, at)
-    for (const block of row.message.content as Row[]) {
+    const content: unknown = row.message.content
+    const blocks: Row[] = Array.isArray(content) ? content : typeof content === 'string' ? [{ type: 'text', text: content }] : []
+    let text = ''
+    for (const block of blocks) {
       if (block?.type === 'tool_result' && typeof block.tool_use_id === 'string') {
         t.results[block.tool_use_id] = { isError: block.is_error === true, at: at ?? 0 }
+      } else if (block?.type === 'text' && typeof block.text === 'string') {
+        text += block.text
       }
     }
+    if (!text.trim()) return
+    if (text.startsWith('[Request interrupted by user')) t.interrupted = true
+    // A prompt of the person's starts a task; a tagged message (a teammate's, a notification) is the
+    // engine's and continues it.
+    else if (row.isMeta !== true && !/^\s*<[a-z][\w-]*/i.test(text) && at !== null) t.promptAt = at
   }
 }
