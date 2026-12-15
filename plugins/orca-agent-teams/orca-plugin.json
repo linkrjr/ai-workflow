@@ -1,0 +1,60 @@
+{
+  "manifestVersion": 2,
+  "id": "orca-agent-teams",
+  "name": "Agent teams",
+  "version": "0.1.0",
+  "description": "Every Claude session, subagent and worker agent of the project in Orca's right sidebar, with tokens, cost and who needs you.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "orca-agent-teams",
+        "title": "Agent teams",
+        "icon": "agent",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "events": [
+      { "on": "workspace.changed" },
+      { "on": "agent.status.changed" }
+    ],
+    "settings": [
+      {
+        "key": "iconsOn",
+        "title": "Icons On",
+        "description": "Show the team icon in the panel header and each ai-workflow agent's icon in its box.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "logOn",
+        "title": "Log On",
+        "description": "Show a collapsible session log of the last 10 events in each session.",
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "running",
+        "text": "0 running",
+        "icon": "bot",
+        "tone": "accent",
+        "tooltip": "Agent teams"
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" },
+    { "kind": "agent:read" },
+    { "kind": "storage:own" },
+    { "kind": "settings:own" }
+  ]
+}
