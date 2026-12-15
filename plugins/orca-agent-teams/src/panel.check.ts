@@ -18,6 +18,24 @@ export default defineCheck({
       'statusBar.update': { ok: true }
     }
   },
+  'a worker in another workspace': {
+    results: {
+      'workspace.readContext': workspace,
+      'agents.list': (params?: { workspaceId?: string }) => ({
+        agents: params?.workspaceId
+          ? [{ terminalId: 't2', title: 'Codex', agent: 'codex', state: 'working', stateStartedAt: 1, sessionId: null, task: { title: 'Fix the build' } }]
+          : []
+      }),
+      'workspace.list': {
+        workspaces: [
+          { id: 'ws-1', kind: 'worktree', name: 'Main', projectId: 'p', project: 'P', path: '/a', branch: 'main', hostId: 'local' },
+          { id: 'ws-2', kind: 'worktree', name: 'Sidecar', projectId: 'p', project: 'P', path: '/b', branch: 'side', hostId: 'local' }
+        ],
+        truncated: false
+      },
+      'statusBar.update': { ok: true }
+    }
+  },
   'no agents': {
     results: {
       'workspace.readContext': workspace,

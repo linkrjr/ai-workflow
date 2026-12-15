@@ -29,7 +29,8 @@ export function leadView(t: TranscriptState): LeadView {
     cost: cost(t),
     current: current(t),
     taskStartedAt: t.promptAt,
-    lastAt: t.lastAt
+    lastAt: t.lastAt,
+    startedAt: t.firstAt
   }
 }
 

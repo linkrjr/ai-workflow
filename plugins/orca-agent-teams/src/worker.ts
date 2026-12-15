@@ -6,6 +6,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { DEFAULT_SETTINGS, emptySnapshot, isClaude, readOrcaState, readSettings } from './orca-state'
 import type { Snapshot } from './protocol'
 import { readRunMode } from './run-state'
+import { WorkerTracker } from './workers'
 import { Sessions } from './sessions'
 import { configRoots } from './transcript-files'
 
@@ -22,17 +23,39 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const stored = await orca.storage.get(CONFIG_DIRS)
   const configDirs = new Set<string>(Array.isArray(stored) ? stored.filter((d): d is string => typeof d === 'string') : [])
   const sessions = new Sessions(() => configRoots(homedir(), configDirs))
+  const tracker = new WorkerTracker()
+  // How Orca says each agent's last run ended, by terminal or session, from agent.status.changed.
+  const outcomes = new Map<string, string>()
 
   async function build(): Promise<Snapshot> {
     const settings = readSettings(await orca.settings.get())
     try {
-      const state = await readOrcaState(orca.host, settings)
+      const { snapshot: state, unread } = await readOrcaState(orca.host, settings)
       const claude = state.agents.filter(isClaude)
-      sessions.keep(new Set(claude.flatMap((a) => (a.sessionId ? [a.sessionId] : []))))
+      const claudeWorkers = state.workers.filter(isClaude)
+      const ids = [...claude, ...claudeWorkers].flatMap((a) => (a.sessionId ? [a.sessionId] : []))
+      sessions.keep(new Set(ids))
       // Most recently active first; a tie keeps Orca's order.
       const views = claude.map((a) => sessions.session(a)).sort((a, b) => b.lastActiveAt - a.lastActiveAt)
+      // A Claude worker shows what its transcript says; any other agent only what Orca says.
+      const workers = state.workers.map((w) => (isClaude(w) ? { ...w, transcript: sessions.transcript(w.sessionId) } : w))
+      const projectId = state.workspace?.projectId ?? null
+      tracker.update({
+        projectId,
+        focusedId: state.workspace?.id ?? null,
+        workers,
+        unread,
+        now: Date.now(),
+        outcomeOf: (w) => outcomes.get(w.terminalId ? `t:${w.terminalId}` : `s:${w.sessionId}`)
+      })
       const path = state.workspace?.path
-      return { ...state, sessions: views, runMode: path ? readRunMode(path) : null }
+      return {
+        ...state,
+        workers,
+        finishedWorkers: tracker.finished(projectId),
+        sessions: views,
+        runMode: path ? readRunMode(path) : null
+      }
     } catch (error) {
       // Orca's agent list failed: keep the last data, mark it stale, and say why.
       const code = (error as { code?: string }).code ?? 'unavailable'
@@ -45,9 +68,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     }
   }
 
-  /** One refresh at a time; posts to the panels only when something changed. */
-  function refresh(): Promise<Snapshot> {
-    inFlight ??= build()
+  function start(): Promise<Snapshot> {
+    inFlight = build()
       .then((next) => {
         if (JSON.stringify(next) !== JSON.stringify(last)) {
           last = next
@@ -61,7 +83,33 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     return inFlight
   }
 
+  /**
+   * One refresh at a time; posts to the panels only when something changed. A call made while one
+   * runs gets the next one (what it read may predate the call), and callers share that one.
+   */
+  let queued: Promise<Snapshot> | null = null
+  function refresh(): Promise<Snapshot> {
+    if (!inFlight) return start()
+    queued ??= inFlight.then(() => {
+      queued = null
+      return start()
+    })
+    return queued
+  }
+
   orca.panels.handle('snapshot.get', refresh)
+  orca.panels.handle('workers.clearFinished', async () => {
+    tracker.clear(last.workspace?.projectId ?? null)
+    return refresh()
+  })
+  // Focus only moves the person to a terminal of an agent Orca listed. It never types into it,
+  // approves or denies anything.
+  orca.panels.handle('terminal.focus', async ({ terminalId }) => {
+    const listed = [...last.agents, ...last.workers].some((a) => a.terminalId === terminalId)
+    if (!listed) throw Object.assign(new Error('Not a terminal of a listed agent'), { code: 'invalid_params' })
+    const { focused } = await orca.host.call('terminal.focus', { terminalId })
+    return { focused }
+  })
   const subscriptions = [
     orca.hooks.on('agent.launch.before', (event, next) => {
       const dir = event.env.CLAUDE_CONFIG_DIR
@@ -72,7 +120,15 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       return next(event)
     }),
     orca.events.on('workspace.changed', () => void refresh()),
-    orca.events.on('agent.status.changed', () => void refresh()),
+    orca.events.on('agent.status.changed', (e) => {
+      const keys = [e.terminalId ? `t:${e.terminalId}` : '', e.sessionId ? `s:${e.sessionId}` : ''].filter(Boolean)
+      const outcome = e.mainAgent?.outcome
+      for (const key of keys) {
+        if (outcome) outcomes.set(key, outcome)
+        else if (e.state === 'working') outcomes.delete(key) // a new run: the old outcome is stale
+      }
+      void refresh()
+    }),
     // A toggle in Orca's Settings reaches the open panel without a reload.
     orca.settings.onDidChange(() => void refresh())
   ]

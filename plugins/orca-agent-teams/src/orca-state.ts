@@ -37,7 +37,17 @@ export function toAgent(raw: RawAgent): OrcaAgent {
 }
 
 export function emptySnapshot(settings: Settings): Snapshot {
-  return { workspace: null, runMode: null, settings, agents: [], sessions: [], workers: [], error: null, staleSince: null }
+  return {
+    workspace: null,
+    runMode: null,
+    settings,
+    agents: [],
+    sessions: [],
+    workers: [],
+    finishedWorkers: [],
+    error: null,
+    staleSince: null
+  }
 }
 
 type ListedWorkspace = {
@@ -67,24 +77,39 @@ export function siblingsOf(list: ListedWorkspace[], focused: ListedWorkspace): L
   return list.filter((w) => w.id !== focused.id && sameProject(w))
 }
 
+/** Identity of a worker while Orca lists it: its terminal, else its session, else its title. */
+export const workerKey = (workspaceId: string, a: OrcaAgent): string =>
+  `${workspaceId}|${a.terminalId ?? (a.sessionId ? `s:${a.sessionId}` : `${a.agent ?? ''}:${a.title ?? ''}`)}`
+
+export type OrcaRead = {
+  snapshot: Snapshot
+  /** Workspaces whose agents could not be read this time; their workers are unknown, not gone. */
+  unread: ReadonlySet<string>
+}
+
 /** Rebuilds the snapshot from Orca. Rejects when the focused workspace's agents can't be read. */
-export async function readOrcaState(host: Host, settings: Settings): Promise<Snapshot> {
+export async function readOrcaState(host: Host, settings: Settings): Promise<OrcaRead> {
   const ctx = await host.call('workspace.readContext')
-  if (!ctx) return emptySnapshot(settings)
+  if (!ctx) return { snapshot: emptySnapshot(settings), unread: new Set() }
 
   const agents = (await host.call('agents.list')).agents.map(toAgent)
   const { workspaces } = await host.call('workspace.list')
   const focused = findFocused(workspaces, ctx)
 
   const workers: WorkerAgent[] = []
+  const unread = new Set<string>()
   if (focused) {
     const rows = await Promise.all(
       siblingsOf(workspaces, focused).map(async (w) => {
         try {
           const found = (await host.call('agents.list', { workspaceId: w.id })).agents
-          return found.map((a): WorkerAgent => ({ ...toAgent(a), workspaceId: w.id, workspaceName: w.name }))
+          return found.map((a): WorkerAgent => {
+            const agent = toAgent(a)
+            return { ...agent, key: workerKey(w.id, agent), workspaceId: w.id, workspaceName: w.name, transcript: null }
+          })
         } catch {
-          // A workspace removed between the two calls: it has no workers any more.
+          // Removed since workspace.list, or Orca did not answer: do not call its workers gone.
+          unread.add(w.id)
           return []
         }
       })
@@ -92,19 +117,22 @@ export async function readOrcaState(host: Host, settings: Settings): Promise<Sna
     for (const r of rows) workers.push(...r)
   }
 
-  return {
+  const snapshot: Snapshot = {
     workspace: {
       id: focused?.id ?? ctx.workspaceId ?? null,
       name: ctx.displayName,
       branch: ctx.branch,
-      path: focused?.path ?? null
+      path: focused?.path ?? null,
+      projectId: focused ? (focused.projectId ?? focused.project ?? null) : null
     },
     runMode: null,
     settings,
     agents,
     sessions: [],
     workers,
+    finishedWorkers: [],
     error: null,
     staleSince: null
   }
+  return { snapshot, unread }
 }

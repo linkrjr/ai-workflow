@@ -25,7 +25,7 @@ import {
 } from 'orca'
 import { formatClock, formatDuration, formatMoney, formatTokens } from './format'
 import { agentIcon, TEAM_ICON } from './icons'
-import type { LogEntry, SessionView, Snapshot } from './protocol'
+import type { FinishedWorker, LogEntry, SessionView, Snapshot, TranscriptView, WorkerAgent } from './protocol'
 
 /** What the worker last reported; null until it answers. */
 const snapshot = atom<Snapshot | null>(null)
@@ -296,6 +296,174 @@ function Section({
   )
 }
 
+/** The terminal whose Focus failed, and why; shown under that button. */
+const focusFailed = atom<{ terminalId: string; message: string } | null>(null)
+
+/** Shows and focuses a terminal. The panel never types into it or answers anything there. */
+async function focusTerminal(terminalId: string): Promise<void> {
+  try {
+    const { focused } = await plugin.request('terminal.focus', { terminalId })
+    set(focusFailed, focused ? null : { terminalId, message: "Orca didn't move to that terminal." })
+  } catch (error) {
+    set(focusFailed, { terminalId, message: error instanceof Error ? error.message : "Couldn't focus the terminal." })
+  }
+}
+
+function FocusButton({ terminalId }: { terminalId: string }) {
+  const failure = read(focusFailed)
+  return (
+    <Stack gap="xs">
+      <Button size="xs" icon="terminal" onPress={() => focusTerminal(terminalId)}>
+        Focus
+      </Button>
+      {failure?.terminalId === terminalId ? (
+        <Text size="xs" tone="danger">
+          {failure.message}
+        </Text>
+      ) : null}
+    </Stack>
+  )
+}
+
+const WORKER_STATE = {
+  working: { label: 'Working', tone: 'warning' },
+  blocked: { label: 'Needs you', tone: 'warning' },
+  waiting: { label: 'Needs you', tone: 'warning' },
+  done: { label: 'Done', tone: 'neutral' }
+} as const
+const OUTCOME = {
+  success: { label: 'Success', tone: 'success' },
+  failure: { label: 'Failure', tone: 'danger' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' }
+} as const
+
+/** A Claude worker's model, tokens, cost and current tool; what its transcript says. */
+function ClaudeFacts({ transcript }: { transcript: TranscriptView }) {
+  if (transcript.status === 'waiting') {
+    return (
+      <Text muted size="xs">
+        Waiting for transcript…
+      </Text>
+    )
+  }
+  if (transcript.status === 'error') {
+    return (
+      <Text size="xs" tone="danger">
+        {transcript.message}
+      </Text>
+    )
+  }
+  return (
+    <Stack gap="xs">
+      <Text muted size="xs">
+        {[transcript.lead.model, `${formatTokens(sumTokens(transcript.total.tokens))} tokens`, formatMoney(transcript.total.cost)]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
+      {transcript.lead.current ? <Code>{transcript.lead.current.label}</Code> : null}
+    </Stack>
+  )
+}
+
+function WorkerRow({ w }: { w: WorkerAgent }) {
+  const state = WORKER_STATE[w.state]
+  return (
+    <Box border padding="sm" gap="xs">
+      <Row justify="between" align="center" gap="sm">
+        <Row gap="xs" align="center">
+          <Text weight="semibold" truncate>
+            {w.agent ?? 'agent'}
+          </Text>
+          <Text muted size="xs" truncate>
+            {w.workspaceName}
+          </Text>
+        </Row>
+        <Badge tone={state.tone}>{state.label}</Badge>
+      </Row>
+      {w.task ? (
+        <Text size="xs" truncate>
+          {w.task}
+        </Text>
+      ) : null}
+      <Text muted size="xs">
+        {state.label === 'Needs you' ? 'Waiting' : state.label} for <RelativeTime at={w.stateStartedAt} format="duration" />
+      </Text>
+      {w.transcript ? <ClaudeFacts transcript={w.transcript} /> : null}
+      {w.terminalId ? <FocusButton terminalId={w.terminalId} /> : null}
+    </Box>
+  )
+}
+
+function FinishedRow({ w }: { w: FinishedWorker }) {
+  const outcome = OUTCOME[w.outcome]
+  return (
+    <Box border padding="sm" gap="xs" background="muted">
+      <Row justify="between" align="center" gap="sm">
+        <Row gap="xs" align="center">
+          <Text weight="semibold" truncate>
+            {w.agent ?? 'agent'}
+          </Text>
+          <Text muted size="xs" truncate>
+            {w.workspaceName}
+          </Text>
+        </Row>
+        <Badge tone={outcome.tone}>{outcome.label}</Badge>
+      </Row>
+      {w.task ? (
+        <Text size="xs" truncate>
+          {w.task}
+        </Text>
+      ) : null}
+      <Text muted size="xs">
+        {[
+          `Ended ${WORKER_STATE[w.state].label === 'Needs you' ? 'waiting' : w.state}`,
+          `took ${formatDuration(w.endedAt - w.startedAt)}`,
+          w.tokens ? `${formatTokens(sumTokens(w.tokens))} tokens` : null,
+          w.cost !== null ? formatMoney(w.cost) : null
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
+    </Box>
+  )
+}
+
+/** Agents in the project's other workspaces: running ones, then the finished ones. */
+function WorkersSection({ workers, finished }: { workers: readonly WorkerAgent[]; finished: readonly FinishedWorker[] }) {
+  const running = [...workers].sort((a, b) => b.stateStartedAt - a.stateStartedAt)
+  return (
+    <Stack gap="sm">
+      <Row justify="between" align="center" gap="sm">
+        <Row gap="sm" align="center">
+          <Heading level={3}>Workers</Heading>
+          <Text muted size="xs">
+            {running.length} running · {finished.length} finished
+          </Text>
+        </Row>
+        {finished.length > 0 ? (
+          <Button variant="ghost" size="xs" icon="delete" onPress={clearFinished}>
+            Clear finished
+          </Button>
+        ) : null}
+      </Row>
+      {running.map((w) => (
+        <WorkerRow key={w.key} w={w} />
+      ))}
+      {finished.map((w) => (
+        <FinishedRow key={`done-${w.key}-${w.endedAt}`} w={w} />
+      ))}
+    </Stack>
+  )
+}
+
+async function clearFinished(): Promise<void> {
+  try {
+    set(snapshot, await plugin.request('workers.clearFinished'))
+  } catch {
+    // the next snapshot from the worker brings the real state
+  }
+}
+
 function Unavailable({ message, stale }: { message: string; stale: boolean }) {
   return (
     <Callout tone="danger" title="Can't read Orca's agents">
@@ -326,21 +494,30 @@ export default function Panel() {
   const broken = data.error !== null || failure !== null
   const body = !data.workspace ? (
     broken ? null : <EmptyState title="Open a workspace" />
-  ) : data.agents.length === 0 && data.workers.length === 0 ? (
-    <EmptyState title="No agents running in this workspace" />
   ) : (
-    <Stack gap="sm">
-      {data.sessions.map((s) => (
-        <Section
-          key={s.terminalId ?? s.sessionId ?? s.title ?? ''}
-          session={s}
-          showLog={data.settings.log}
-          showIcons={data.settings.icons}
-          runMode={data.runMode}
-        />
-      ))}
-      {data.agents.length > data.sessions.length || data.workers.length > 0 ? (
-        <Badge tone="neutral">{data.agents.length - data.sessions.length + data.workers.length} other agents</Badge>
+    <Stack gap="md">
+      {data.agents.length === 0 && data.workers.length === 0 ? (
+        <EmptyState title="No agents running in this workspace" />
+      ) : (
+        <Stack gap="sm">
+          {data.sessions.map((s) => (
+            <Section
+              key={s.terminalId ?? s.sessionId ?? s.title ?? ''}
+              session={s}
+              showLog={data.settings.log}
+              showIcons={data.settings.icons}
+              runMode={data.runMode}
+            />
+          ))}
+          {data.agents.length > data.sessions.length ? (
+            <Text muted size="xs">
+              {data.agents.length - data.sessions.length} other agent(s) in this workspace, not Claude
+            </Text>
+          ) : null}
+        </Stack>
+      )}
+      {data.workers.length > 0 || data.finishedWorkers.length > 0 ? (
+        <WorkersSection workers={data.workers} finished={data.finishedWorkers} />
       ) : null}
     </Stack>
   )

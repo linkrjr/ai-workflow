@@ -13,7 +13,31 @@ export type OrcaAgent = {
 }
 
 /** An agent running in another workspace of the focused workspace's project. */
-export type WorkerAgent = OrcaAgent & { workspaceId: string; workspaceName: string }
+export type WorkerAgent = OrcaAgent & {
+  /** Stable while the worker lives: its terminal, else its session, else its title. */
+  key: string
+  workspaceId: string
+  workspaceName: string
+  /** A Claude worker's transcript (model, tokens, cost, current tool); null for other agents. */
+  transcript: TranscriptView | null
+}
+
+/** A worker Orca stopped listing: kept in memory with how it ended. */
+export type FinishedWorker = {
+  key: string
+  agent: string | null
+  workspaceName: string
+  task: string | null
+  /** Its last state while Orca listed it. */
+  state: OrcaAgent['state']
+  outcome: 'success' | 'failure' | 'cancelled'
+  startedAt: number
+  endedAt: number
+  /** Claude workers only. */
+  model: string | null
+  tokens: Tokens4 | null
+  cost: number | null
+}
 
 export type Settings = { icons: boolean; log: boolean }
 
@@ -33,6 +57,8 @@ export type LeadView = {
   taskStartedAt: number | null
   /** The newest row of the transcript. */
   lastAt: number | null
+  /** The first row of the transcript. */
+  startedAt: number | null
 }
 
 export type Tokens4 = [number, number, number, number]
@@ -100,7 +126,14 @@ export type SessionView = {
 /** Everything the panel draws, rebuilt by the worker every second and on Orca's events. */
 export type Snapshot = {
   /** The focused workspace; null when none is focused. */
-  workspace: { id: string | null; name: string; branch: string; path: string | null } | null
+  workspace: {
+    id: string | null
+    name: string
+    branch: string
+    path: string | null
+    /** The project the workspace belongs to; null when Orca doesn't say. */
+    projectId: string | null
+  } | null
   /** What /orchestrator left in the workspace's tmp/team, if anything. */
   runMode: 'team mode' | 'fallback mode' | 'per-task flow' | null
   settings: Settings
@@ -110,6 +143,8 @@ export type Snapshot = {
   sessions: SessionView[]
   /** Agents in the project's other workspaces. */
   workers: WorkerAgent[]
+  /** Workers of the project that Orca stopped listing, newest first. */
+  finishedWorkers: FinishedWorker[]
   /** Set when Orca's agent list could not be read; `staleSince` is when the data went stale. */
   error: { code: string; message: string } | null
   staleSince: number | null
@@ -119,6 +154,10 @@ declare module 'orca' {
   interface PluginRequests {
     /** Rebuilds the snapshot now and answers it. */
     'snapshot.get': { output: Snapshot }
+    /** Shows and focuses a terminal of a listed agent. Never types into it or answers a prompt. */
+    'terminal.focus': { input: { terminalId: string }; output: { focused: boolean } }
+    /** Removes every finished worker row of the focused workspace's project. */
+    'workers.clearFinished': { output: Snapshot }
   }
   interface PluginPanelEvents {
     /** Posted to every open panel when the snapshot changed. */

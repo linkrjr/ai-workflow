@@ -5,12 +5,13 @@ import * as panel from './panel'
 import type { LogEntry, Snapshot } from './protocol'
 
 const base: Snapshot = {
-  workspace: { id: 'ws-1', name: 'Main', branch: 'feature/x', path: '/repo' },
+  workspace: { id: 'ws-1', name: 'Main', branch: 'feature/x', path: '/repo', projectId: 'p1' },
   runMode: null,
   settings: { icons: true, log: true },
   agents: [],
   sessions: [],
   workers: [],
+  finishedWorkers: [],
   error: null,
   staleSince: null
 }
@@ -73,7 +74,8 @@ const lead = {
   cost: 0.8421,
   current: { label: 'Bash → npm test', at: 1 } as { label: string; at: number } | null,
   taskStartedAt: 1 as number | null,
-  lastAt: 5000 as number | null
+  lastAt: 5000 as number | null,
+  startedAt: 1 as number | null
 }
 const subagent = (over: Partial<Extract<Session['transcript'], { status: 'ok' }>['subagents'][number]> = {}) => ({
   id: 'a1',
@@ -317,6 +319,187 @@ test('AC19: with Icons On an ai-workflow agent\'s box shows its icon; other plug
   await on.post('snapshot.changed', snap(false))
   assert.equal(on.findAll({ type: 'Image' }).length, 0)
   await on.unmount()
+})
+
+// ---- Workers (AC20 to AC25) ----
+
+type WorkerRow = Snapshot['workers'][number]
+type Finished = Snapshot['finishedWorkers'][number]
+const worker = (over: Partial<WorkerRow> = {}): WorkerRow => ({
+  key: 'ws-2|t2',
+  terminalId: 't2',
+  title: 'Codex',
+  agent: 'codex',
+  state: 'working',
+  stateStartedAt: Date.now() - 125_000,
+  sessionId: null,
+  task: 'Fix the build',
+  workspaceId: 'ws-2',
+  workspaceName: 'Sidecar',
+  transcript: null,
+  ...over
+})
+const finished = (over: Partial<Finished> = {}): Finished => ({
+  key: 'ws-3|t3',
+  agent: 'codex',
+  workspaceName: 'Old branch',
+  task: 'Migrate the schema',
+  state: 'done',
+  outcome: 'success',
+  startedAt: 1000,
+  endedAt: 126_000,
+  model: null,
+  tokens: null,
+  cost: null,
+  ...over
+})
+const withWorkers = (workers: WorkerRow[], done: Finished[] = []): Snapshot => ({ ...base, agents: [agent], workers, finishedWorkers: done })
+
+test('AC20 and AC21: a worker row shows kind, workspace, task title, state and time in that state', async () => {
+  const view = await open(withWorkers([worker()]))
+  assert.ok(view.find({ type: 'Heading', text: 'Workers' }))
+  assert.ok(view.find({ type: 'Text', text: 'codex' }))
+  assert.ok(view.find({ type: 'Text', text: 'Sidecar' }))
+  assert.ok(view.find({ type: 'Text', text: 'Fix the build' }))
+  assert.ok(view.find({ type: 'Badge', text: 'Working' }))
+  assert.ok(view.find({ type: 'RelativeTime' }))
+  assert.ok(view.find({ text: /Working for/ }))
+  assert.ok(view.find({ text: /1 running · 0 finished/ }))
+  await view.unmount()
+})
+
+test('AC21: a worker with no task title shows none', async () => {
+  const view = await open(withWorkers([worker({ task: null })]))
+  assert.equal(view.find({ text: 'Fix the build' }), null)
+  assert.ok(view.find({ type: 'Text', text: 'Sidecar' }))
+  await view.unmount()
+})
+
+test('AC20: with only workers in the project the panel still lists them, after the no-agents note', async () => {
+  const view = await open({ ...base, agents: [], workers: [worker()] })
+  assert.equal(view.find({ text: 'No agents running in this workspace' }), null)
+  assert.ok(view.find({ type: 'Heading', text: 'Workers' }))
+  await view.unmount()
+})
+
+test('AC22: a Claude worker also shows its model, tokens, cost and current tool; Codex only the AC21 fields', async () => {
+  const transcript: WorkerRow['transcript'] = {
+    status: 'ok',
+    lead: { ...lead, model: 'OPUS 5.5', current: { label: 'Bash → npm test', at: 1 } },
+    subagents: [],
+    total: { tokens: [1000, 2000, 30_000, 4000], cost: 1.5 },
+    log: []
+  }
+  const view = await open(
+    withWorkers([worker({ key: 'c', agent: 'claude', transcript }), worker({ key: 'x', agent: 'codex', terminalId: 't9' })])
+  )
+  assert.ok(view.find({ text: 'OPUS 5.5 · 37.0k tokens · $1.50' }))
+  assert.equal(view.findAll({ type: 'Code', text: 'Bash → npm test' }).length, 1)
+  assert.equal(view.findAll({ text: /tokens/ }).length, 1)
+  await view.unmount()
+})
+
+test('AC22: a Claude worker whose transcript is missing or unreadable says so in its row only', async () => {
+  const view = await open(
+    withWorkers([
+      worker({ key: 'a', agent: 'claude', transcript: { status: 'waiting' } }),
+      worker({ key: 'b', agent: 'claude', transcript: { status: 'error', message: "Can't parse the transcript" } })
+    ])
+  )
+  assert.ok(view.find({ text: 'Waiting for transcript…' }))
+  assert.ok(view.find({ text: "Can't parse the transcript" }))
+  await view.unmount()
+})
+
+test('AC23: Focus shows only when Orca gives the worker a terminal, and asks the worker to focus it', async () => {
+  const asked: string[] = []
+  const host = mockHost({
+    requests: {
+      'snapshot.get': withWorkers([worker({ key: 'a', terminalId: 't2' }), worker({ key: 'b', terminalId: null, workspaceName: 'Background' })]),
+      'terminal.focus': ({ terminalId }) => {
+        asked.push(terminalId)
+        return { focused: true }
+      }
+    }
+  })
+  const view = await mount(panel, { host })
+  assert.equal(view.findAll({ type: 'Button', text: 'Focus' }).length, 1)
+  await view.press({ type: 'Button', text: 'Focus' })
+  assert.deepEqual(asked, ['t2'])
+  assert.equal(view.find({ text: /focus the terminal|move to that terminal/i }), null)
+  await view.unmount()
+})
+
+test('AC23: when Focus fails the row says so, inline', async () => {
+  const host = mockHost({
+    requests: {
+      'snapshot.get': withWorkers([worker()]),
+      'terminal.focus': () => {
+        throw hostError('action_failed', 'Terminal is gone')
+      }
+    }
+  })
+  const view = await mount(panel, { host })
+  await view.press({ type: 'Button', text: 'Focus' })
+  assert.ok(view.find({ text: 'Terminal is gone' }))
+  await view.unmount()
+})
+
+test('AC24: a finished worker keeps its row with outcome, duration, tokens and cost, below the running ones', async () => {
+  const view = await open(
+    withWorkers(
+      [worker()],
+      [
+        finished({ outcome: 'success' }),
+        finished({ key: 'f', outcome: 'failure', agent: 'claude', model: 'SONNET 5.5', tokens: [100, 200, 3000, 400], cost: 0.42, workspaceName: 'Broken' }),
+        finished({ key: 'c', outcome: 'cancelled', workspaceName: 'Stopped' })
+      ]
+    )
+  )
+  assert.deepEqual(
+    view.findAll({ type: 'Badge' }).map((b) => b.text),
+    ['Working', 'Success', 'Failure', 'Cancelled']
+  )
+  assert.ok(view.find({ text: /took 2m05s/ }))
+  assert.ok(view.find({ text: /3\.7k tokens · \$0\.42/ }))
+  assert.ok(view.find({ text: /1 running · 3 finished/ }))
+  assert.deepEqual(
+    view.findAll({ type: 'Text' }).map((t) => t.text).filter((t) => ['Sidecar', 'Old branch', 'Broken', 'Stopped'].includes(t)),
+    ['Sidecar', 'Old branch', 'Broken', 'Stopped']
+  )
+  await view.unmount()
+})
+
+test('AC25: "Clear finished" shows only with finished rows, and removes them all', async () => {
+  const none = await open(withWorkers([worker()]))
+  assert.equal(none.find({ type: 'Button', text: 'Clear finished' }), null)
+  await none.unmount()
+
+  let cleared = 0
+  const host = mockHost({
+    requests: {
+      'snapshot.get': withWorkers([worker()], [finished(), finished({ key: 'b' })]),
+      'workers.clearFinished': () => {
+        cleared++
+        return withWorkers([worker()])
+      }
+    }
+  })
+  const view = await mount(panel, { host })
+  assert.equal(view.findAll({ type: 'Badge', text: 'Success' }).length, 2)
+  await view.press({ type: 'Button', text: 'Clear finished' })
+  assert.equal(cleared, 1)
+  assert.equal(view.find({ type: 'Badge', text: 'Success' }), null)
+  assert.equal(view.find({ type: 'Button', text: 'Clear finished' }), null)
+  assert.ok(view.find({ type: 'Badge', text: 'Working' }))
+  await view.unmount()
+})
+
+test('with nothing running, finished rows still show under the "No agents" note', async () => {
+  const view = await open({ ...base, finishedWorkers: [finished()] })
+  assert.ok(view.find({ text: 'No agents running in this workspace' }))
+  assert.ok(view.find({ type: 'Badge', text: 'Success' }))
+  await view.unmount()
 })
 
 test('AC4: sections show in the order the worker sends them, each collapsible', async () => {
