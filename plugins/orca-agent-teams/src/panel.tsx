@@ -12,6 +12,7 @@ import {
   Image,
   KeyValue,
   plugin,
+  Progress,
   read,
   RelativeTime,
   Row,
@@ -23,6 +24,7 @@ import {
   type PanelContext
 } from 'orca'
 import { formatClock, formatDuration, formatMoney, formatTokens } from './format'
+import { agentIcon, TEAM_ICON } from './icons'
 import type { LogEntry, SessionView, Snapshot } from './protocol'
 
 /** What the worker last reported; null until it answers. */
@@ -53,7 +55,7 @@ export function setup(ctx: PanelContext): void {
 function Header({ data }: { data: Snapshot }) {
   return (
     <Row gap="sm" align="center">
-      {data.settings.icons ? <Image src="assets/icons/team.png" alt="" size="xs" /> : null}
+      {data.settings.icons ? <Image src={TEAM_ICON} alt="" size="xs" /> : null}
       <Heading level={3}>AGENT TEAMS</Heading>
       {data.workspace ? (
         <Text muted size="xs" truncate>
@@ -81,6 +83,10 @@ type BoxProps = {
   cost: number
   isLead: boolean
   note?: string
+  /** Icons On: an ai-workflow agent's icon file. */
+  icon?: string
+  /** Team mode: tasks done of planned. */
+  tasks?: { done: number; planned: number } | null
 }
 
 /** The lead's box and each subagent's: name, status, model, steps, current call, time, tokens. */
@@ -90,6 +96,7 @@ function AgentBox(p: BoxProps) {
     <Box border={p.isLead ? 'accent' : true} padding="sm" gap="xs">
       <Row justify="between" align="center" gap="sm">
         <Row gap="xs" align="center">
+          {p.icon ? <Image src={p.icon} alt="" size="xs" /> : null}
           <Text weight="semibold" truncate>
             {p.name}
           </Text>
@@ -116,6 +123,18 @@ function AgentBox(p: BoxProps) {
             for <RelativeTime at={p.current.at} format="duration" />
           </Text>
         </Row>
+      ) : null}
+      {p.tasks ? (
+        <Stack gap="xs">
+          <Text muted size="xs">
+            Tasks {p.tasks.done} of {p.tasks.planned} done
+          </Text>
+          <Progress
+            label="Tasks done"
+            labelHidden
+            value={p.tasks.planned > 0 ? Math.min(100, Math.round((p.tasks.done / p.tasks.planned) * 100)) : 0}
+          />
+        </Stack>
       ) : null}
       {p.note ? (
         <Text size="xs" tone="danger">
@@ -191,12 +210,22 @@ function SessionLog({ log }: { log: readonly LogEntry[] }) {
 }
 
 /** One Claude terminal: a collapsible with the lead box, then the subagent boxes in spawn order. */
-function Section({ session, showLog }: { session: SessionView; showLog: boolean }) {
+function Section({
+  session,
+  showLog,
+  showIcons,
+  runMode
+}: {
+  session: SessionView
+  showLog: boolean
+  showIcons: boolean
+  runMode: Snapshot['runMode']
+}) {
   const t = session.transcript
   const title = session.title ?? 'Claude'
   if (t.status !== 'ok') {
     return (
-      <Collapsible title={title} defaultOpen>
+      <Collapsible title={title} description={runMode ?? undefined} defaultOpen>
         {t.status === 'waiting' ? (
           <Stack gap="sm">
             <Spinner label="Waiting for transcript…" />
@@ -225,7 +254,9 @@ function Section({ session, showLog }: { session: SessionView; showLog: boolean 
   return (
     <Collapsible
       title={title}
-      description={`${formatTokens(sumTokens(t.total.tokens))} tokens · ${formatMoney(t.total.cost)}`}
+      description={[runMode, `${formatTokens(sumTokens(t.total.tokens))} tokens · ${formatMoney(t.total.cost)}`]
+        .filter(Boolean)
+        .join(' · ')}
       defaultOpen
     >
       <Stack gap="sm">
@@ -255,6 +286,8 @@ function Section({ session, showLog }: { session: SessionView; showLog: boolean 
             tokens={s.tokens}
             cost={s.cost}
             note={s.error ?? undefined}
+            icon={showIcons ? agentIcon(s.type) : undefined}
+            tasks={s.tasks}
           />
         ))}
         {showLog ? <SessionLog log={t.log} /> : null}
@@ -298,7 +331,13 @@ export default function Panel() {
   ) : (
     <Stack gap="sm">
       {data.sessions.map((s) => (
-        <Section key={s.terminalId ?? s.sessionId ?? s.title ?? ''} session={s} showLog={data.settings.log} />
+        <Section
+          key={s.terminalId ?? s.sessionId ?? s.title ?? ''}
+          session={s}
+          showLog={data.settings.log}
+          showIcons={data.settings.icons}
+          runMode={data.runMode}
+        />
       ))}
       {data.agents.length > data.sessions.length || data.workers.length > 0 ? (
         <Badge tone="neutral">{data.agents.length - data.sessions.length + data.workers.length} other agents</Badge>

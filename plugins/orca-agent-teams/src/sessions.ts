@@ -1,6 +1,7 @@
 // One transcript reader per Claude session (and per subagent of it), and what the panel shows.
 import { emptyTokens } from './format'
 import { buildLog } from './log'
+import { plannedByEngineer, tasksDone } from './tasks'
 import { cost, currentCall, newTranscript, type TranscriptState } from './transcript'
 import {
   findTranscript,
@@ -50,11 +51,20 @@ export function subagentStatus(t: TranscriptState, stopped: boolean): SubagentVi
   return 'running'
 }
 
-export function subagentView(id: string, meta: SubagentMeta, t: TranscriptState, stopped: boolean): SubagentView {
+/** `planned` is the lead's task count per engineer name (team mode); an agent it names a task for gets task counts. */
+export function subagentView(
+  id: string,
+  meta: SubagentMeta,
+  t: TranscriptState,
+  stopped: boolean,
+  planned: Record<string, number> = {}
+): SubagentView {
   const status = subagentStatus(t, stopped)
+  const name = meta.name || meta.description || meta.agentType || id
   return {
     id,
-    name: meta.name || meta.description || meta.agentType || id,
+    name,
+    tasks: planned[name] === undefined ? null : { done: tasksDone(t), planned: planned[name] },
     type: meta.spawnedAgentType || meta.customAgentType || meta.agentType || 'agent',
     status,
     model: t.model,
@@ -109,6 +119,7 @@ export class Sessions {
   private subagents(entry: Entry, lead: TranscriptState): { view: SubagentView; t: TranscriptState }[] {
     const found = listSubagents(entry.reader.path).filter((s) => !(Number(s.meta.spawnDepth) > 0))
     for (const gone of [...entry.subs.keys()]) if (!found.some((s) => s.id === gone)) entry.subs.delete(gone)
+    const planned = plannedByEngineer(lead)
     const views = found.map((s) => {
       let sub = entry.subs.get(s.id)
       if (!sub) entry.subs.set(s.id, (sub = { reader: new TranscriptReader(s.file), meta: s.meta }))
@@ -117,7 +128,7 @@ export class Sessions {
       try {
         const t = sub.reader.poll()
         const name = sub.meta.name || sub.meta.description || sub.meta.agentType || s.id
-        return { view: subagentView(s.id, sub.meta, t, isStopped(lead, s.id, name)), t }
+        return { view: subagentView(s.id, sub.meta, t, isStopped(lead, s.id, name), planned), t }
       } catch (error) {
         entry.subs.delete(s.id)
         const t = newTranscript()

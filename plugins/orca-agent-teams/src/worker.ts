@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { DEFAULT_SETTINGS, emptySnapshot, isClaude, readOrcaState, readSettings } from './orca-state'
 import type { Snapshot } from './protocol'
+import { readRunMode } from './run-state'
 import { Sessions } from './sessions'
 import { configRoots } from './transcript-files'
 
@@ -30,7 +31,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       sessions.keep(new Set(claude.flatMap((a) => (a.sessionId ? [a.sessionId] : []))))
       // Most recently active first; a tie keeps Orca's order.
       const views = claude.map((a) => sessions.session(a)).sort((a, b) => b.lastActiveAt - a.lastActiveAt)
-      return { ...state, sessions: views }
+      const path = state.workspace?.path
+      return { ...state, sessions: views, runMode: path ? readRunMode(path) : null }
     } catch (error) {
       // Orca's agent list failed: keep the last data, mark it stale, and say why.
       const code = (error as { code?: string }).code ?? 'unavailable'

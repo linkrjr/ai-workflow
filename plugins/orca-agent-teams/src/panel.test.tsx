@@ -5,7 +5,8 @@ import * as panel from './panel'
 import type { LogEntry, Snapshot } from './protocol'
 
 const base: Snapshot = {
-  workspace: { id: 'ws-1', name: 'Main', branch: 'feature/x' },
+  workspace: { id: 'ws-1', name: 'Main', branch: 'feature/x', path: '/repo' },
+  runMode: null,
   settings: { icons: true, log: true },
   agents: [],
   sessions: [],
@@ -89,6 +90,7 @@ const subagent = (over: Partial<Extract<Session['transcript'], { status: 'ok' }>
   endedAt: null as number | null,
   lastAt: 1000,
   error: null as string | null,
+  tasks: null as { done: number; planned: number } | null,
   ...over
 })
 const ok = (
@@ -260,6 +262,61 @@ test('AC15 and AC34: with Log Off the log row is omitted, and a toggle updates t
   await view.post('snapshot.changed', withLog({ icons: true, log: false }))
   assert.equal(view.find({ text: /Session log/ }), null)
   await view.unmount()
+})
+
+test('AC17: the section header shows the run mode, and nothing when /orchestrator left no run state', async () => {
+  for (const mode of ['team mode', 'fallback mode', 'per-task flow'] as const) {
+    const view = await open({ ...base, runMode: mode, agents: [agent], sessions: [session('Claude A', ok())] })
+    assert.ok(view.find({ text: new RegExp(`${mode} · 3\\.4k tokens`) }), mode)
+    await view.unmount()
+  }
+  const none = await open({ ...base, agents: [agent], sessions: [session('Claude A', ok())] })
+  assert.equal(none.find({ text: /team mode|fallback mode|per-task flow/ }), null)
+  await none.unmount()
+})
+
+test('AC17: the run mode shows on a section still waiting for its transcript too', async () => {
+  const view = await open({ ...base, runMode: 'team mode', agents: [agent], sessions: [session('Claude A', { status: 'waiting' })] })
+  assert.ok(view.find({ text: /team mode/ }))
+  await view.unmount()
+})
+
+test('AC18: an engineer\'s box shows tasks done of planned, with a progress bar', async () => {
+  const view = await open({
+    ...base,
+    runMode: 'team mode',
+    agents: [agent],
+    sessions: [session('Claude A', ok([subagent({ tasks: { done: 2, planned: 4 } }), subagent({ id: 'a2', name: 'qa', tasks: null })]))]
+  })
+  assert.equal(view.findAll({ text: 'Tasks 2 of 4 done' }).length, 1)
+  assert.equal(view.findAll({ type: 'Progress' }).length, 1)
+  assert.equal(view.find({ type: 'Progress' })?.props.value, 50)
+  await view.unmount()
+})
+
+test('AC19: with Icons On an ai-workflow agent\'s box shows its icon; other plugins\' agents and the lead show none', async () => {
+  const snap = (icons: boolean): Snapshot => ({
+    ...base,
+    settings: { icons, log: true },
+    agents: [agent],
+    sessions: [
+      session(
+        'Claude A',
+        ok([
+          subagent({ id: 'a1', name: 'designer', type: 'ai-workflow:designer' }),
+          subagent({ id: 'a2', name: 'helper', type: 'other-plugin:helper' }),
+          subagent({ id: 'a3', name: 'plain', type: 'general-purpose' })
+        ])
+      )
+    ]
+  })
+  const on = await open(snap(true))
+  const srcs = on.findAll({ type: 'Image' }).map((i) => i.props.src)
+  assert.deepEqual(srcs, ['assets/icons/team.png', 'assets/icons/designer.png'])
+  assert.deepEqual(on.errors, [])
+  await on.post('snapshot.changed', snap(false))
+  assert.equal(on.findAll({ type: 'Image' }).length, 0)
+  await on.unmount()
 })
 
 test('AC4: sections show in the order the worker sends them, each collapsible', async () => {

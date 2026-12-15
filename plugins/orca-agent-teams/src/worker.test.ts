@@ -52,7 +52,7 @@ test('AC2: with no focused workspace the snapshot has no workspace', async () =>
 test('AC3: a focused workspace with no agents anywhere has empty lists', async () => {
   const worker = await mountWorker(main, { host: hostWith({ 'ws-1': [], 'ws-2': [], 'ws-3': [] }) })
   const snap = await worker.request('snapshot.get')
-  assert.deepEqual(snap.workspace, { id: 'ws-1', name: 'Main', branch: 'feature/x' })
+  assert.deepEqual(snap.workspace, { id: 'ws-1', name: 'Main', branch: 'feature/x', path: '/a' })
   assert.deepEqual(snap.agents, [])
   assert.deepEqual(snap.workers, [])
   await worker.deactivate()

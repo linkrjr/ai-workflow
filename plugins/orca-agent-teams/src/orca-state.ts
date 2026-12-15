@@ -37,12 +37,13 @@ export function toAgent(raw: RawAgent): OrcaAgent {
 }
 
 export function emptySnapshot(settings: Settings): Snapshot {
-  return { workspace: null, settings, agents: [], sessions: [], workers: [], error: null, staleSince: null }
+  return { workspace: null, runMode: null, settings, agents: [], sessions: [], workers: [], error: null, staleSince: null }
 }
 
 type ListedWorkspace = {
   id: string
   name: string
+  path: string
   project?: string | null
   projectId?: string | null
   branch: string | null
@@ -92,7 +93,13 @@ export async function readOrcaState(host: Host, settings: Settings): Promise<Sna
   }
 
   return {
-    workspace: { id: focused?.id ?? ctx.workspaceId ?? null, name: ctx.displayName, branch: ctx.branch },
+    workspace: {
+      id: focused?.id ?? ctx.workspaceId ?? null,
+      name: ctx.displayName,
+      branch: ctx.branch,
+      path: focused?.path ?? null
+    },
+    runMode: null,
     settings,
     agents,
     sessions: [],

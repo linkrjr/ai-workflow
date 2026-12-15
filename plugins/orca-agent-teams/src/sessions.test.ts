@@ -1,5 +1,5 @@
 // A Claude terminal's section end to end: Orca's agent list -> transcript on disk -> snapshot.
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
@@ -333,6 +333,78 @@ test('AC15 and AC16: the worker sends the last 10 events, masked, with ✗ for a
   assert.ok(first)
   const all = (await sessionOf(worker)).log
   assert.ok(all.some((e) => e.text === 'Bash → false  ✗' && e.isError))
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+// ---- team mode (AC17, AC18) ----
+
+const hostInWorkspace = (path: string, agents: unknown[]) =>
+  mockHost({
+    results: {
+      'workspace.readContext': ctx,
+      'workspace.list': {
+        workspaces: [{ id: 'ws-1', kind: 'worktree', name: 'Main', projectId: 'p', project: 'P', path, branch: 'main', hostId: 'local' }],
+        truncated: false
+      },
+      'agents.list': { agents },
+      'statusBar.update': { ok: true }
+    }
+  })
+
+test('AC17: the run mode comes from the newest tmp/team/*/state.md of the focused workspace', async () => {
+  const ws = sandbox()
+  mkdirSync(join(ws, 'tmp', 'team', 'run-1'), { recursive: true })
+  const state = join(ws, 'tmp', 'team', 'run-1', 'state.md')
+  const worker = await mountWorker(main, { host: hostInWorkspace(ws, []) })
+  assert.equal((await worker.request('snapshot.get')).runMode, null)
+  writeFileSync(state, 'Mode: team\n')
+  assert.equal((await worker.request('snapshot.get')).runMode, 'team mode')
+  writeFileSync(state, 'Mode: team, fallback\n')
+  assert.equal((await worker.request('snapshot.get')).runMode, 'fallback mode')
+  writeFileSync(state, 'Spec: x\n')
+  assert.equal((await worker.request('snapshot.get')).runMode, 'per-task flow')
+  await worker.deactivate()
+  rmSync(ws, { recursive: true, force: true })
+})
+
+test('AC37: reading the run state never writes into the workspace', async () => {
+  const ws = sandbox()
+  mkdirSync(join(ws, 'tmp', 'team', 'run-1'), { recursive: true })
+  writeFileSync(join(ws, 'tmp', 'team', 'run-1', 'state.md'), 'Mode: team\n')
+  const worker = await mountWorker(main, { host: hostInWorkspace(ws, []) })
+  await worker.request('snapshot.get')
+  assert.deepEqual(readdirSync(join(ws, 'tmp', 'team')), ['run-1'])
+  assert.deepEqual(readdirSync(join(ws, 'tmp', 'team', 'run-1')), ['state.md'])
+  assert.deepEqual(readdirSync(ws), ['tmp'])
+  await worker.deactivate()
+  rmSync(ws, { recursive: true, force: true })
+})
+
+test('AC18: each engineer\'s box counts tasks done (its own completed TaskUpdates) of planned (the lead\'s TaskCreates)', async () => {
+  const dir = sandbox()
+  const create = (id: string, engineer: string) => ({ type: 'tool_use', id, name: 'TaskCreate', input: { subject: id, description: `Engineer: ${engineer}\nbuild it` } })
+  transcript(
+    dir,
+    's1',
+    leadRow('l1', 1, [create('t1', 'eng'), create('t2', 'eng'), create('t3', 'eng'), create('t4', 'other')]) +
+      ['t1', 't2', 't3', 't4'].map((id) => toolResult(id, 2)).join('')
+  )
+  const update = (id: string, taskId: string, status: string) => ({ type: 'tool_use', id, name: 'TaskUpdate', input: { taskId, status } })
+  sub(
+    dir,
+    's1',
+    'aeng-1',
+    { name: 'eng' },
+    reply('e1', 3, 'tool_use', {}, [update('u1', '1', 'completed'), update('u2', '2', 'in_progress')]) + toolResult('u1', 4) + toolResult('u2', 4)
+  )
+  sub(dir, 's1', 'areviewer-1', { name: 'reviewer' }, reply('r1', 3, 'tool_use'))
+  const worker = await mountWorker(main, { host: hostWith([claude('t1', 's1')]) })
+  await launch(worker, dir)
+  const t = await sessionOf(worker)
+  const by = Object.fromEntries(t.subagents.map((s) => [s.name, s.tasks]))
+  assert.deepEqual(by.eng, { done: 1, planned: 3 })
+  assert.equal(by.reviewer, null)
   await worker.deactivate()
   rmSync(dir, { recursive: true, force: true })
 })

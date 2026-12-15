@@ -57,6 +57,8 @@ export type SubagentView = {
   lastAt: number | null
   /** Set when its transcript can't be read. */
   error: string | null
+  /** Team mode: tasks it marked completed vs tasks the lead created for it; null when none planned. */
+  tasks: { done: number; planned: number } | null
 }
 
 /** One line of the session log. */
@@ -98,7 +100,9 @@ export type SessionView = {
 /** Everything the panel draws, rebuilt by the worker every second and on Orca's events. */
 export type Snapshot = {
   /** The focused workspace; null when none is focused. */
-  workspace: { id: string | null; name: string; branch: string } | null
+  workspace: { id: string | null; name: string; branch: string; path: string | null } | null
+  /** What /orchestrator left in the workspace's tmp/team, if anything. */
+  runMode: 'team mode' | 'fallback mode' | 'per-task flow' | null
   settings: Settings
   /** Agents in the focused workspace. */
   agents: OrcaAgent[]
