@@ -1,7 +1,8 @@
 // `orca plugin test .` runs this in Node with the same runtime and checks Orca uses.
 import { assert, hostError, mockHost, mount, test } from 'orca/testing'
+import { formatClock } from './format'
 import * as panel from './panel'
-import type { Snapshot } from './protocol'
+import type { LogEntry, Snapshot } from './protocol'
 
 const base: Snapshot = {
   workspace: { id: 'ws-1', name: 'Main', branch: 'feature/x' },
@@ -90,12 +91,24 @@ const subagent = (over: Partial<Extract<Session['transcript'], { status: 'ok' }>
   error: null as string | null,
   ...over
 })
-const ok = (subagents: ReturnType<typeof subagent>[] = [], over: Partial<typeof lead> = {}): Session['transcript'] => ({
+const ok = (
+  subagents: ReturnType<typeof subagent>[] = [],
+  over: Partial<typeof lead> = {},
+  log: LogEntry[] = []
+): Session['transcript'] => ({
   status: 'ok',
   lead: { ...lead, ...over },
   subagents,
-  total: { tokens: [110, 220, 3030, 80], cost: 0.9 }
+  total: { tokens: [110, 220, 3030, 80], cost: 0.9 },
+  log
 })
+const entry = (at: number, who: string, kind: LogEntry['kind'], text: string, isError = false): LogEntry => ({ at, who, kind, text, isError })
+const LOG = [
+  entry(Date.UTC(2026, 0, 1, 10, 0, 1), 'backend', 'spawned', 'spawned'),
+  entry(Date.UTC(2026, 0, 1, 10, 0, 5), 'backend', 'call', 'Bash → npm test  ✗', true),
+  entry(Date.UTC(2026, 0, 1, 10, 1, 5), 'backend', 'call', 'Bash → API_KEY=••• npm run build'),
+  entry(Date.UTC(2026, 0, 1, 10, 2, 5), 'backend', 'done', 'done · 2m04s')
+]
 
 test('AC10: a section whose transcript is not found shows "Waiting for transcript…"', async () => {
   const view = await open({
@@ -188,6 +201,64 @@ test('AC13: expanding a box shows tokens by kind and cost', async () => {
   assert.ok(kv)
   for (const label of ['In', 'Out', 'Cache read', 'Cache write', 'Cost']) assert.ok(kv?.text.includes(label), label)
   assert.ok(kv?.text.includes('$0.84'))
+  await view.unmount()
+})
+
+const withLog = (settings = base.settings): Snapshot => ({
+  ...base,
+  settings,
+  agents: [agent],
+  sessions: [session('Claude A', ok([], {}, LOG))]
+})
+
+test('AC15: with Log On a section has a collapsible session log of its events', async () => {
+  const view = await open(withLog())
+  assert.ok(view.find({ type: 'Collapsible', text: /Session log/ }) ?? view.find({ text: /Session log/ }))
+  assert.ok(view.find({ text: /4 events/ }))
+  await view.toggle({ text: /Session log/ })
+  const text = view.findAll({ type: 'Text' }).map((t) => t.text)
+  for (const e of LOG) {
+    // the finder folds runs of spaces
+    assert.ok(text.includes(e.text.replace(/\s+/g, ' ')), e.text)
+    assert.ok(text.includes(formatClock(e.at)), `time of ${e.text}`)
+  }
+  assert.ok(text.includes('backend'))
+  assert.ok(text.some((t) => t.includes('✗')))
+  assert.equal(text.some((t) => t.includes('npm run build') && !t.includes('•••')), false)
+  await view.unmount()
+})
+
+test('AC15: failed and killed lines are red, done is green', async () => {
+  const view = await open(withLog())
+  await view.toggle({ text: /Session log/ })
+  const tone = (t: string) => view.find({ type: 'Text', text: t })?.props.tone
+  assert.equal(tone('Bash → npm test  ✗'), 'danger')
+  assert.equal(tone('done · 2m04s'), 'success')
+  await view.unmount()
+})
+
+test('AC15: the log stays as the person left it, open or closed', async () => {
+  const first = await open(withLog())
+  assert.equal(first.find({ text: 'done · 2m04s' }), null)
+  await first.toggle({ text: /Session log/ })
+  assert.ok(first.find({ text: 'done · 2m04s' }))
+  assert.equal(first.persisted.plugin.logOpen, true)
+  await first.unmount()
+  const again = await mount(panel, {
+    host: mockHost({ requests: { 'snapshot.get': withLog() } }),
+    persisted: { plugin: { logOpen: true } }
+  })
+  assert.ok(again.find({ text: 'done · 2m04s' }))
+  await again.unmount()
+})
+
+test('AC15 and AC34: with Log Off the log row is omitted, and a toggle updates the open panel', async () => {
+  const view = await open(withLog({ icons: true, log: false }))
+  assert.equal(view.find({ text: /Session log/ }), null)
+  await view.post('snapshot.changed', withLog())
+  assert.ok(view.find({ text: /Session log/ }))
+  await view.post('snapshot.changed', withLog({ icons: true, log: false }))
+  assert.equal(view.find({ text: /Session log/ }), null)
   await view.unmount()
 })
 

@@ -313,6 +313,30 @@ test('AC5: the lead reports the start of the current task from the person\'s lat
   rmSync(dir, { recursive: true, force: true })
 })
 
+test('AC15 and AC16: the worker sends the last 10 events, masked, with ✗ for a failed call and the done duration', async () => {
+  const dir = sandbox()
+  transcript(dir, 's1', leadRow('l1', 1, []))
+  let rows = reply('a1', 10, 'tool_use', {}, [bash('c1', 'npm test')]) + toolResult('c1', 11, true)
+  for (let i = 2; i <= 12; i++) rows += reply(`a${i}`, 10 + i, 'tool_use', {}, [bash(`c${i}`, `DB_PASSWORD=hunter2 echo ${i}`)]) + toolResult(`c${i}`, 10 + i)
+  rows += reply('a99', 100, 'end_turn')
+  sub(dir, 's1', 'abackend-1', { name: 'backend' }, rows)
+  const worker = await mountWorker(main, { host: hostWith([claude('t1', 's1')]) })
+  await launch(worker, dir)
+  const t = await sessionOf(worker)
+  assert.equal(t.log.length, 10)
+  assert.equal(t.log.at(-1)?.text, 'done · 1m30s')
+  assert.equal(t.log.at(-2)?.text, 'Bash → DB_PASSWORD=••• echo 12')
+  assert.equal(JSON.stringify(t.log).includes('hunter2'), false)
+  assert.ok(t.log.every((e) => e.who === 'backend'))
+
+  const first = sub(dir, 's1', 'afirst-1', { name: 'first' }, reply('f1', 200, 'tool_use', {}, [bash('c1', 'false')]) + toolResult('c1', 201, true))
+  assert.ok(first)
+  const all = (await sessionOf(worker)).log
+  assert.ok(all.some((e) => e.text === 'Bash → false  ✗' && e.isError))
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
 test('AC4: sections are ordered most recently active first', async () => {
   const dir = sandbox()
   transcript(dir, 'old', leadRow('l1', 100, []))

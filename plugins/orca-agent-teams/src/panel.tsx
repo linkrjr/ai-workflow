@@ -22,8 +22,8 @@ import {
   Text,
   type PanelContext
 } from 'orca'
-import { formatDuration, formatMoney, formatTokens } from './format'
-import type { SessionView, Snapshot } from './protocol'
+import { formatClock, formatDuration, formatMoney, formatTokens } from './format'
+import type { LogEntry, SessionView, Snapshot } from './protocol'
 
 /** What the worker last reported; null until it answers. */
 const snapshot = atom<Snapshot | null>(null)
@@ -151,8 +151,47 @@ const leadStatus = (state: SessionView['state']): BoxProps['badge'] =>
       ? { label: 'Idle', tone: 'neutral' }
       : { label: 'Needs you', tone: 'warning' }
 
+/** Whether the session logs are open, as the person last left them (kept across panel runs). */
+const logOpen = atom('logOpen', false, { persist: 'plugin' })
+
+const LOG_TONE = { spawned: undefined, call: undefined, done: 'success', failed: 'danger', killed: 'danger' } as const
+
+/** The last events of a session: time, who, what. */
+function SessionLog({ log }: { log: readonly LogEntry[] }) {
+  return (
+    <Collapsible
+      title="Session log"
+      description={`${log.length} events`}
+      open={read(logOpen)}
+      onChange={(open) => set(logOpen, open)}
+    >
+      <Stack gap="xs">
+        {log.map((e, i) => (
+          <Box key={`${e.at}-${i}`} direction="row" gap="sm" align="start">
+            <Box width={64} shrink={false}>
+              <Text muted size="xs">
+                {formatClock(e.at)}
+              </Text>
+            </Box>
+            <Box width={72} shrink={false}>
+              <Text weight="semibold" size="xs" truncate>
+                {e.who}
+              </Text>
+            </Box>
+            <Box grow>
+              <Text size="xs" tone={e.isError ? 'danger' : LOG_TONE[e.kind]}>
+                {e.text}
+              </Text>
+            </Box>
+          </Box>
+        ))}
+      </Stack>
+    </Collapsible>
+  )
+}
+
 /** One Claude terminal: a collapsible with the lead box, then the subagent boxes in spawn order. */
-function Section({ session }: { session: SessionView }) {
+function Section({ session, showLog }: { session: SessionView; showLog: boolean }) {
   const t = session.transcript
   const title = session.title ?? 'Claude'
   if (t.status !== 'ok') {
@@ -218,6 +257,7 @@ function Section({ session }: { session: SessionView }) {
             note={s.error ?? undefined}
           />
         ))}
+        {showLog ? <SessionLog log={t.log} /> : null}
       </Stack>
     </Collapsible>
   )
@@ -258,7 +298,7 @@ export default function Panel() {
   ) : (
     <Stack gap="sm">
       {data.sessions.map((s) => (
-        <Section key={s.terminalId ?? s.sessionId ?? s.title ?? ''} session={s} />
+        <Section key={s.terminalId ?? s.sessionId ?? s.title ?? ''} session={s} showLog={data.settings.log} />
       ))}
       {data.agents.length > data.sessions.length || data.workers.length > 0 ? (
         <Badge tone="neutral">{data.agents.length - data.sessions.length + data.workers.length} other agents</Badge>

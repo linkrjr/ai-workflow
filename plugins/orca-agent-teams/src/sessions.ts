@@ -1,5 +1,6 @@
 // One transcript reader per Claude session (and per subagent of it), and what the panel shows.
 import { emptyTokens } from './format'
+import { buildLog } from './log'
 import { cost, currentCall, newTranscript, type TranscriptState } from './transcript'
 import {
   findTranscript,
@@ -89,12 +90,13 @@ export class Sessions {
     }
     try {
       const lead = entry.reader.poll()
-      const subagents = this.subagents(entry, lead)
+      const sources = this.subagents(entry, lead)
+      const subagents = sources.map((s) => s.view)
       const total = subagents.reduce(
         (acc, s) => ({ tokens: sum(acc.tokens, s.tokens), cost: acc.cost + s.cost }),
         { tokens: sum(emptyTokens(), lead.tokens), cost: cost(lead) }
       )
-      return { status: 'ok', lead: leadView(lead), subagents, total }
+      return { status: 'ok', lead: leadView(lead), subagents, total, log: buildLog(lead, sources) }
     } catch (error) {
       // Start from a fresh search next time: the file may be gone, or moved.
       this.entries.delete(sessionId)
@@ -104,10 +106,10 @@ export class Sessions {
   }
 
   /** Every in-process subagent the lead has spawned, in spawn order. One unreadable one is its own error. */
-  private subagents(entry: Entry, lead: TranscriptState): SubagentView[] {
+  private subagents(entry: Entry, lead: TranscriptState): { view: SubagentView; t: TranscriptState }[] {
     const found = listSubagents(entry.reader.path).filter((s) => !(Number(s.meta.spawnDepth) > 0))
     for (const gone of [...entry.subs.keys()]) if (!found.some((s) => s.id === gone)) entry.subs.delete(gone)
-    const views = found.map((s): SubagentView => {
+    const views = found.map((s) => {
       let sub = entry.subs.get(s.id)
       if (!sub) entry.subs.set(s.id, (sub = { reader: new TranscriptReader(s.file), meta: s.meta }))
       // The meta file may be written just after the transcript: keep looking until it has a name.
@@ -115,15 +117,18 @@ export class Sessions {
       try {
         const t = sub.reader.poll()
         const name = sub.meta.name || sub.meta.description || sub.meta.agentType || s.id
-        return subagentView(s.id, sub.meta, t, isStopped(lead, s.id, name))
+        return { view: subagentView(s.id, sub.meta, t, isStopped(lead, s.id, name)), t }
       } catch (error) {
         entry.subs.delete(s.id)
-        const failed = subagentView(s.id, sub.meta, newTranscript(), false)
-        return { ...failed, status: 'failed', error: error instanceof Error ? error.message : String(error) }
+        const t = newTranscript()
+        const failed = subagentView(s.id, sub.meta, t, false)
+        return { view: { ...failed, status: 'failed' as const, error: error instanceof Error ? error.message : String(error) }, t }
       }
     })
     // Spawn order: the first row of each transcript; one with no row yet goes last.
-    return views.sort((a, b) => (a.spawnedAt ?? Infinity) - (b.spawnedAt ?? Infinity) || a.id.localeCompare(b.id))
+    return views.sort(
+      (a, b) => (a.view.spawnedAt ?? Infinity) - (b.view.spawnedAt ?? Infinity) || a.view.id.localeCompare(b.view.id)
+    )
   }
 
   session(agent: OrcaAgent): SessionView {

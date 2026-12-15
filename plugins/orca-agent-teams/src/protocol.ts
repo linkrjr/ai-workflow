@@ -59,6 +59,16 @@ export type SubagentView = {
   error: string | null
 }
 
+/** One line of the session log. */
+export type LogEntry = {
+  at: number
+  /** "Lead" or the subagent's name, shortened. */
+  who: string
+  kind: 'spawned' | 'call' | 'done' | 'failed' | 'killed'
+  text: string
+  isError: boolean
+}
+
 export type TranscriptView =
   | { status: 'waiting' }
   | { status: 'error'; message: string }
@@ -69,6 +79,8 @@ export type TranscriptView =
       subagents: SubagentView[]
       /** Across the lead and its subagents. */
       total: { tokens: Tokens4; cost: number }
+      /** The last 10 events of the lead and its subagents, oldest first. */
+      log: LogEntry[]
     }
 
 /** One Claude terminal of the focused workspace. */
