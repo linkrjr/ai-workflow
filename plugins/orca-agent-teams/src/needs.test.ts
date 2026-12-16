@@ -52,7 +52,7 @@ test('a finished subagent is never the one; with no pending call anywhere the le
 })
 
 const snap = (over: Partial<Snapshot>): Snapshot =>
-  ({ workspace: null, runMode: null, settings: { icons: true, log: true }, agents: [], sessions: [], workers: [], finishedWorkers: [], error: null, staleSince: null, ...over }) as Snapshot
+  ({ workspace: null, runMode: null, settings: { icons: true, log: true }, agents: [], otherAgents: [], sessions: [], workers: [], finishedWorkers: [], error: null, staleSince: null, ...over }) as Snapshot
 
 test('AC26: the count adds one per session that needs the person and each worker that does', () => {
   const session = (needs: boolean) =>
@@ -60,4 +60,9 @@ test('AC26: the count adds one per session that needs the person and each worker
   const worker = (state: string) => ({ key: state, state }) as unknown as Snapshot['workers'][number]
   assert.equal(countNeedsYou(snap({ sessions: [session(true), session(false), session(true)], workers: [worker('blocked'), worker('working'), worker('waiting'), worker('done')] })), 4)
   assert.equal(countNeedsYou(snap({})), 0)
+})
+
+test('AC26: the count includes non-Claude agents of the focused workspace, so it agrees with the status bar', () => {
+  const other = (state: string) => ({ terminalId: 't', title: 'Codex', agent: 'codex', state, stateStartedAt: 1, sessionId: null, task: null }) as unknown as Snapshot['otherAgents'][number]
+  assert.equal(countNeedsYou(snap({ otherAgents: [other('blocked'), other('working'), other('waiting')] })), 2)
 })

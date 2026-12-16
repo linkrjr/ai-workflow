@@ -444,6 +444,7 @@ test('only Claude agents get a session; Codex does not', async () => {
   const worker = await mountWorker(main, { host: hostWith([codex, claude('t1', 'sess-x')]) })
   const snap = await worker.request('snapshot.get')
   assert.deepEqual(snap.sessions.map((s) => s.terminalId), ['t1'])
+  assert.deepEqual(snap.otherAgents.map((a) => [a.terminalId, a.agent]), [['tc', 'codex']])
   await worker.deactivate()
 })
 

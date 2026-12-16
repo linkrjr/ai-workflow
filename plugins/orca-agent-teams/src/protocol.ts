@@ -144,6 +144,8 @@ export type Snapshot = {
   settings: Settings
   /** Agents in the focused workspace. */
   agents: OrcaAgent[]
+  /** The agents in `agents` that are not Claude (Codex and others): a row each, no transcript detail. */
+  otherAgents: OrcaAgent[]
   /** One per Claude agent in `agents`. */
   sessions: SessionView[]
   /** Agents in the project's other workspaces. */

@@ -25,6 +25,7 @@ const snap = (agents: OrcaAgent[], workers: WorkerAgent[] = []): Snapshot => ({
   runMode: null,
   settings: { icons: true, log: true },
   agents,
+  otherAgents: agents.filter((a) => a.agent !== 'claude'),
   sessions: [],
   workers,
   finishedWorkers: [],

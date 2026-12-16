@@ -578,11 +578,19 @@ export default function Panel() {
               runMode={data.runMode}
             />
           ))}
-          {data.agents.length > data.sessions.length ? (
-            <Text muted size="xs">
-              {data.agents.length - data.sessions.length} other agent(s) in this workspace, not Claude
-            </Text>
-          ) : null}
+          {/* Codex and other agents of this workspace: a row like a worker's, no transcript detail. */}
+          {data.otherAgents.map((a, i) => (
+            <WorkerRow
+              key={a.terminalId ?? `${a.agent}-${i}`}
+              w={{
+                ...a,
+                key: a.terminalId ?? `${a.agent}-${i}`,
+                workspaceId: data.workspace?.id ?? '',
+                workspaceName: data.workspace?.name ?? '',
+                transcript: null
+              }}
+            />
+          ))}
         </Stack>
       )}
       {data.workers.length > 0 || data.finishedWorkers.length > 0 ? (

@@ -26,7 +26,14 @@ export function whoNeedsYou(
   return best ? { target: best.target, call: best.call.label } : { target: 'lead', call: null }
 }
 
-/** How many agents need the person: one per session that has someone, and each worker that does. */
-export function countNeedsYou(s: Pick<Snapshot, 'sessions' | 'workers'>): number {
-  return s.sessions.filter((x) => x.needs).length + s.workers.filter((w) => isNeedsYou(w.state)).length
+/**
+ * How many agents need the person: one per session that has someone, and each other agent of the
+ * focused workspace and each worker that does. The status bar counts the same agents.
+ */
+export function countNeedsYou(s: Pick<Snapshot, 'sessions' | 'workers' | 'otherAgents'>): number {
+  return (
+    s.sessions.filter((x) => x.needs).length +
+    s.otherAgents.filter((a) => isNeedsYou(a.state)).length +
+    s.workers.filter((w) => isNeedsYou(w.state)).length
+  )
 }

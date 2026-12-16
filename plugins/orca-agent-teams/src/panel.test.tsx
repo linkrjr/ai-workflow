@@ -9,6 +9,7 @@ const base: Snapshot = {
   runMode: null,
   settings: { icons: true, log: true },
   agents: [],
+  otherAgents: [],
   sessions: [],
   workers: [],
   finishedWorkers: [],
@@ -690,6 +691,71 @@ test('a section whose transcript is not there yet still shows that its lead need
   assert.ok(view.find({ type: 'Badge', text: 'Needs you' }))
   assert.ok(view.find({ type: 'Button', text: 'Focus terminal' }))
   assert.ok(view.find({ type: 'Spinner' }))
+  await view.unmount()
+})
+
+// ---- non-Claude agents of the focused workspace ----
+
+const codexHere = (over: Partial<Snapshot['otherAgents'][number]> = {}): Snapshot['otherAgents'][number] => ({
+  terminalId: 'tc',
+  title: 'Codex',
+  agent: 'codex',
+  state: 'working',
+  stateStartedAt: Date.now() - 65_000,
+  sessionId: null,
+  task: 'Write the migration',
+  ...over
+})
+
+test('a non-Claude agent of the focused workspace gets a row: kind, title, state and time in state', async () => {
+  const other = codexHere()
+  const view = await open({ ...base, agents: [other], otherAgents: [other] })
+  assert.equal(view.find({ text: 'No agents running in this workspace' }), null)
+  assert.ok(view.find({ type: 'Text', text: 'codex' }))
+  assert.ok(view.find({ type: 'Text', text: 'Write the migration' }))
+  assert.ok(view.find({ type: 'Badge', text: 'Working' }))
+  assert.ok(view.find({ text: /Working for/ }))
+  assert.ok(view.find({ type: 'RelativeTime' }))
+  assert.equal(view.find({ text: /other agent\(s\)/ }), null)
+  await view.unmount()
+})
+
+test('a non-Claude agent with a terminal has a Focus button that focuses it; one without has none', async () => {
+  const focused: string[] = []
+  const withTerminal = codexHere()
+  const background = codexHere({ terminalId: null, title: 'Background' })
+  const host = mockHost({
+    requests: {
+      'snapshot.get': { ...base, agents: [withTerminal, background], otherAgents: [withTerminal, background] },
+      'terminal.focus': ({ terminalId }) => {
+        focused.push(terminalId)
+        return { focused: true }
+      }
+    }
+  })
+  const view = await mount(panel, { host })
+  assert.equal(view.findAll({ type: 'Button', text: 'Focus' }).length, 1)
+  await view.press({ type: 'Button', text: 'Focus' })
+  assert.deepEqual(focused, ['tc'])
+  await view.unmount()
+})
+
+test('AC26 and AC28: a non-Claude agent that needs the person is yellow, with Focus terminal, and is counted in the header', async () => {
+  const other = codexHere({ state: 'blocked' })
+  const view = await open({ ...base, agents: [other], otherAgents: [other] })
+  assert.equal(yellowBoxes(view), 1)
+  assert.ok(view.find({ type: 'Badge', text: 'Needs you' }))
+  assert.ok(view.find({ type: 'Badge', text: '1 need you' }))
+  assert.ok(view.find({ type: 'Button', text: 'Focus terminal' }))
+  assert.ok(view.find({ text: 'Waiting for your answer in the terminal.' }))
+  await view.unmount()
+})
+
+test('Claude agents of the focused workspace still get sections, not these rows', async () => {
+  const other = codexHere()
+  const view = await open({ ...base, agents: [agent, other], otherAgents: [other], sessions: [session('Claude A', ok())] })
+  assert.equal(view.findAll({ type: 'Text', text: 'codex' }).length, 1)
+  assert.ok(JSON.stringify(view.tree()).includes('Claude A'))
   await view.unmount()
 })
 
