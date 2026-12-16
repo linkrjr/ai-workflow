@@ -1,6 +1,6 @@
 {
   "manifestVersion": 2,
-  "id": "orca-agent-teams",
+  "id": "agent-teams",
   "name": "Agent teams",
   "version": "0.1.0",
   "description": "Every Claude session, subagent and worker agent of the project in Orca's right sidebar, with tokens, cost and who needs you.",
@@ -13,7 +13,7 @@
   "contributes": {
     "panels": [
       {
-        "id": "orca-agent-teams",
+        "id": "agent-teams",
         "title": "Agent teams",
         "icon": "agent",
         "entry": "src/panel.tsx",

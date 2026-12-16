@@ -1,0 +1,64 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/schemas/plugins/orca-catalog.v2.schema.json",
+  "catalogVersion": 2,
+  "name": "ai-workflow Orca plugins",
+  "owner": "linkrjr",
+  "plugins": [
+    {
+      "id": "linkrjr.agent-teams",
+      "source": {
+        "kind": "git",
+        "url": "https://github.com/linkrjr/ai-workflow.git",
+        "ref": "main",
+        "path": "plugins/orca-agent-teams"
+      },
+      "description": "Every Claude session, subagent and worker agent of the project in Orca's right sidebar, with tokens, cost and who needs you.",
+      "categories": [
+        "panels"
+      ],
+      "releases": [
+        {
+          "version": "0.1.0",
+          "commit": "43b88d2b4742f72166b725194185fef8b031ea83",
+          "contentHash": "f1867a9fa6a95077c48e730e228e9bbd1e5da2c14dc8a784b0e28f82c87a4a57",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.259",
+          "name": "Agent teams",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Agent teams"
+            },
+            {
+              "kind": "commands",
+              "name": "Show the right sidebar (Agent teams)"
+            },
+            {
+              "kind": "events",
+              "name": "workspace.changed"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "hooks",
+              "name": "agent.launch.before"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "0 running"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "agent:read",
+            "storage:own",
+            "settings:own"
+          ]
+        }
+      ]
+    }
+  ]
+}
