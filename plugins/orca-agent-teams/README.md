@@ -26,14 +26,25 @@ Agents from the ai-workflow plugin show their icon in the box when Icons On is o
 
 ## Install and load
 
-From a checkout of this repo, either:
+Orca can't install a plugin from a repo subfolder by URL, so this repo is its own Orca catalog (`orca-catalog.json` at the root). Add the catalog once, then install from it:
+
+```sh
+orca plugin catalog add linkrjr/ai-workflow     # approve with the --approve token it prints
+orca plugin install linkrjr.agent-teams         # approve with the --approve token it prints
+orca plugin open linkrjr.agent-teams
+```
+
+From a checkout of this repo, for development:
 
 ```sh
 orca plugin dev load plugins/orca-agent-teams   # development folder, reloads on file changes
 orca plugin dev watch plugins/orca-agent-teams  # the same, and streams logs until Ctrl-C
+orca plugin open local.agent-teams
 ```
 
-or install from the folder: `orca plugin install plugins/orca-agent-teams` (the folder path is on the Orca host).
+A folder install (`orca plugin install plugins/orca-agent-teams`, a path on the Orca host) also works; it is keyed `local.agent-teams`.
+
+To release a new version: bump `version` in `orca-plugin.json`, merge it to `main`, run `orca plugin release-entry plugins/orca-agent-teams` on `main`, and add the printed entry at the front of this plugin's `releases` in the root `orca-catalog.json`. Merge with a merge commit, not a squash, so the pinned commit stays on `main`.
 
 Orca asks you to approve the plugin before it runs code. It asks for these capabilities:
 
