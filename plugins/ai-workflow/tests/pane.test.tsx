@@ -85,9 +85,9 @@ test('the pane shows the leader and each subagent it started', async ($, on) => 
     expect(await text(/^Effort: H/)).toBe('Effort: High')
     expect(await text(/^Leader/)).toBe('Leader - Opus 5.5 - — - Idle')
     expect(await text(/^Subagents/)).toBe('Subagents: 1 running · 1 started')
-    // The agent's icon is a terminal Image; other surfaces have none.
+    // The agent's icon is an Image in the terminal. Desktop draws it too since Claude Code 2.1.348, so only the terminal is pinned.
     const icon = await ui.find({ type: 'Image', key: 'agent-a1' })
-    expect(Boolean(icon)).toBe(surface === 'terminal')
+    if (surface === 'terminal') expect(Boolean(icon)).toBe(true)
     await ui.unmount()
   }
 
