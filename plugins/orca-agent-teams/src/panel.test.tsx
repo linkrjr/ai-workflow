@@ -522,11 +522,13 @@ const focusHost = (snapshot: Snapshot, focused: string[] = [], result = { focuse
     }
   })
 
+/** How many boxes are drawn yellow (a warning background); finders only return innermost boxes. */
+const yellowBoxes = (view: { tree(): unknown }): number => (JSON.stringify(view.tree()).match(/"background":"warning"/g) ?? []).length
+
 test('AC26 and AC27: a lead that needs the person turns yellow, says so, and shows the pending call', async () => {
   const view = await open({ ...base, agents: [agent], sessions: [needsLead('Bash → rm -rf build')] })
-  const box = view.findAll({ type: 'Box' }).find((b) => b.props.background === 'warning')
-  assert.ok(box, 'a yellow box')
-  assert.equal(box?.props.border, 'warning')
+  assert.equal(yellowBoxes(view), 1)
+  assert.ok(JSON.stringify(view.tree()).includes('"border":"warning"'))
   assert.ok(view.find({ type: 'Badge', text: 'Needs you' }))
   assert.ok(view.find({ type: 'Code', text: 'Bash → rm -rf build' }))
   assert.ok(view.find({ text: 'Answer there. This panel never approves.' }))
@@ -551,7 +553,7 @@ test('AC26: only the subagent that holds the call is yellow; the lead and the ot
       })
     ]
   })
-  assert.equal(view.findAll({ type: 'Box' }).filter((b) => b.props.background === 'warning').length, 1)
+  assert.equal(yellowBoxes(view), 1)
   assert.equal(view.findAll({ type: 'Badge', text: 'Needs you' }).length, 1)
   assert.ok(view.find({ type: 'Code', text: 'Edit → src/app.ts' }))
   await view.unmount()
@@ -583,9 +585,41 @@ test('AC26: a worker that needs the person is yellow too, with its pending call 
     log: []
   }
   const view = await open(withWorkers([worker({ state: 'waiting', agent: 'claude', transcript }), worker({ key: 'calm', workspaceName: 'Quiet' })]))
-  assert.equal(view.findAll({ type: 'Box' }).filter((b) => b.props.background === 'warning').length, 1)
+  assert.equal(yellowBoxes(view), 1)
   assert.ok(view.find({ type: 'Badge', text: 'Needs you' }))
   assert.ok(view.find({ type: 'Code', text: 'Bash → git push' }))
+  await view.unmount()
+})
+
+test('AC22: a Claude worker that needs the person keeps its model, tokens and cost, and adds the Needs you block', async () => {
+  const transcript: WorkerRow['transcript'] = {
+    status: 'ok',
+    lead: { ...lead, model: 'OPUS 5.5', current: { label: 'Agent → Review the diff', at: 1 } },
+    subagents: [subagent({ current: { label: 'Bash → git push', at: 9 } })],
+    total: { tokens: [1000, 2000, 30_000, 4000], cost: 1.5 },
+    log: []
+  }
+  const view = await open(withWorkers([worker({ state: 'waiting', agent: 'claude', transcript })]))
+  assert.ok(view.find({ text: 'OPUS 5.5 · 37.0k tokens · $1.50' }))
+  assert.ok(view.find({ type: 'Badge', text: 'Needs you' }))
+  assert.ok(view.find({ type: 'Button', text: 'Focus terminal' }))
+  // the waiting call is shown once, in the Needs you block
+  assert.equal(view.findAll({ type: 'Code' }).length, 1)
+  assert.ok(view.find({ type: 'Code', text: 'Bash → git push' }))
+  await view.unmount()
+})
+
+test('AC6: the name has its own line with the badge, and the type goes under it', async () => {
+  const view = await open({
+    ...base,
+    agents: [agent],
+    sessions: [session('A', ok([subagent({ name: 'backend-fix-r3', type: 'ai-workflow:backend-engineer' })]))]
+  })
+  const tree = JSON.stringify(view.tree())
+  assert.ok(tree.indexOf('backend-fix-r3') < tree.indexOf('ai-workflow:backend-engineer'))
+  const nameText = view.find({ type: 'Text', text: 'backend-fix-r3' })
+  assert.ok(nameText)
+  assert.equal(view.find({ type: 'Text', text: 'ai-workflow:backend-engineer' })?.props.truncate, true)
   await view.unmount()
 })
 
@@ -641,7 +675,7 @@ test('AC29: the yellow box and badge are gone as soon as the agent is working ag
   assert.ok(view.find({ type: 'Badge', text: 'Needs you' }))
   await view.post('snapshot.changed', { ...base, agents: [agent], sessions: [session('Claude A', ok())] })
   assert.equal(view.find({ type: 'Badge', text: 'Needs you' }), null)
-  assert.equal(view.findAll({ type: 'Box' }).filter((b) => b.props.background === 'warning').length, 0)
+  assert.equal(yellowBoxes(view), 0)
   assert.equal(view.find({ type: 'Button', text: 'Focus terminal' }), null)
   assert.equal(view.find({ text: /need you/ }), null)
   await view.unmount()

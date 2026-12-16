@@ -106,18 +106,19 @@ function AgentBox(p: BoxProps) {
       padding="sm"
       gap="xs"
     >
+      {/* Name and badge share the first line; the type goes on its own, so the name keeps its room at sidebar width. */}
       <Row justify="between" align="center" gap="sm">
-        <Row gap="xs" align="center">
+        <Box direction="row" gap="xs" align="center" grow>
           {p.icon ? <Image src={p.icon} alt="" size="xs" /> : null}
           <Text weight="semibold" truncate>
             {p.name}
           </Text>
-          <Text muted size="xs" truncate>
-            {p.type}
-          </Text>
-        </Row>
+        </Box>
         <Badge tone={p.needs ? 'warning' : p.badge.tone}>{p.needs ? 'Needs you' : p.badge.label}</Badge>
       </Row>
+      <Text muted size="xs" truncate>
+        {p.type}
+      </Text>
       <Text muted size="xs">
         {p.facts}
         {p.running ? (
@@ -394,7 +395,7 @@ const OUTCOME = {
 } as const
 
 /** A Claude worker's model, tokens, cost and current tool; what its transcript says. */
-function ClaudeFacts({ transcript }: { transcript: TranscriptView }) {
+function ClaudeFacts({ transcript, showCurrent = true }: { transcript: TranscriptView; showCurrent?: boolean }) {
   if (transcript.status === 'waiting') {
     return (
       <Text muted size="xs">
@@ -416,7 +417,7 @@ function ClaudeFacts({ transcript }: { transcript: TranscriptView }) {
           .filter(Boolean)
           .join(' · ')}
       </Text>
-      {transcript.lead.current ? <Code>{transcript.lead.current.label}</Code> : null}
+      {showCurrent && transcript.lead.current ? <Code>{transcript.lead.current.label}</Code> : null}
     </Stack>
   )
 }
@@ -433,16 +434,16 @@ function WorkerRow({ w }: { w: WorkerAgent }) {
   return (
     <Box border={needs ? 'warning' : true} background={needs ? 'warning' : undefined} padding="sm" gap="xs">
       <Row justify="between" align="center" gap="sm">
-        <Row gap="xs" align="center">
+        <Box grow>
           <Text weight="semibold" truncate>
             {w.agent ?? 'agent'}
           </Text>
-          <Text muted size="xs" truncate>
-            {w.workspaceName}
-          </Text>
-        </Row>
+        </Box>
         <Badge tone={state.tone}>{state.label}</Badge>
       </Row>
+      <Text muted size="xs" truncate>
+        {w.workspaceName}
+      </Text>
       {w.task ? (
         <Text size="xs" truncate>
           {w.task}
@@ -451,14 +452,13 @@ function WorkerRow({ w }: { w: WorkerAgent }) {
       <Text muted size="xs">
         {needs ? 'Waiting' : state.label} for <RelativeTime at={w.stateStartedAt} format="duration" />
       </Text>
+      {/* A Claude worker keeps its facts when it needs the person; the waiting call is shown below them. */}
+      {w.transcript ? <ClaudeFacts transcript={w.transcript} showCurrent={!needs} /> : null}
       {needs ? (
         <NeedsYou call={pending} terminalId={w.terminalId} />
-      ) : (
-        <>
-          {w.transcript ? <ClaudeFacts transcript={w.transcript} /> : null}
-          {w.terminalId ? <FocusButton terminalId={w.terminalId} /> : null}
-        </>
-      )}
+      ) : w.terminalId ? (
+        <FocusButton terminalId={w.terminalId} />
+      ) : null}
     </Box>
   )
 }
@@ -468,16 +468,16 @@ function FinishedRow({ w }: { w: FinishedWorker }) {
   return (
     <Box border padding="sm" gap="xs" background="muted">
       <Row justify="between" align="center" gap="sm">
-        <Row gap="xs" align="center">
+        <Box grow>
           <Text weight="semibold" truncate>
             {w.agent ?? 'agent'}
           </Text>
-          <Text muted size="xs" truncate>
-            {w.workspaceName}
-          </Text>
-        </Row>
+        </Box>
         <Badge tone={outcome.tone}>{outcome.label}</Badge>
       </Row>
+      <Text muted size="xs" truncate>
+        {w.workspaceName}
+      </Text>
       {w.task ? (
         <Text size="xs" truncate>
           {w.task}
