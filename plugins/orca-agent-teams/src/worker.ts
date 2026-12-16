@@ -6,6 +6,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { DEFAULT_SETTINGS, emptySnapshot, isClaude, readOrcaState, readSettings } from './orca-state'
 import type { Snapshot } from './protocol'
 import { readRunMode } from './run-state'
+import { STATUS_ITEM, statusBarUpdate } from './status-bar'
 import { WorkerTracker } from './workers'
 import { Sessions } from './sessions'
 import { configRoots } from './transcript-files'
@@ -68,6 +69,19 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     }
   }
 
+  // The status bar item follows the snapshot whether or not a panel is open (it starts hidden).
+  let shown = JSON.stringify({ id: STATUS_ITEM, visible: false })
+  function updateStatusBar(s: Snapshot): void {
+    const update = statusBarUpdate(s)
+    const next = JSON.stringify(update)
+    if (next === shown) return
+    shown = next
+    orca.host.call('statusBar.update', update).catch((error: unknown) => {
+      shown = '' // try again on the next refresh
+      orca.log(`statusBar.update failed: ${String(error)}`)
+    })
+  }
+
   function start(): Promise<Snapshot> {
     inFlight = build()
       .then((next) => {
@@ -75,6 +89,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
           last = next
           orca.panels.post('snapshot.changed', next)
         }
+        updateStatusBar(last)
         return last
       })
       .finally(() => {
@@ -133,7 +148,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     orca.settings.onDidChange(() => void refresh())
   ]
 
-  void orca.host.call('statusBar.update', { id: 'running', visible: false })
+  orca.host.call('statusBar.update', { id: STATUS_ITEM, visible: false }).catch(() => {})
   const timer = setInterval(() => void refresh(), REFRESH_MS)
   // Orca's connection keeps the worker alive; the timer alone must not.
   ;(timer as { unref?: () => void }).unref?.()

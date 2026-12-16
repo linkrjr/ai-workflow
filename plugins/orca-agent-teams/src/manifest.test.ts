@@ -6,7 +6,8 @@ type Manifest = {
   contributes: {
     panels: { title: string; ui: string }[]
     settings: { key: string; title: string; type: string; default: unknown }[]
-    statusBarItems: { id: string }[]
+    statusBarItems: { id: string; command: string; tooltip: string }[]
+    commands: { id: string; action?: string }[]
   }
   capabilities: { kind: string }[]
 }
@@ -31,6 +32,13 @@ test('AC33: two boolean settings, "Icons On" and "Log On", both on by default', 
 
 test('declares the status bar item the worker updates', () => {
   assert.deepEqual(manifest.contributes.statusBarItems.map((s) => s.id), ['running'])
+})
+
+test('AC32: clicking the status bar item runs Orca\'s right sidebar action, and the tooltip names the tab to pick', () => {
+  const item = manifest.contributes.statusBarItems[0]!
+  const command = manifest.contributes.commands.find((c) => c.id === item.command)
+  assert.equal(command?.action, 'sidebar.right.toggle')
+  assert.ok(item.tooltip.includes('Agent teams tab'))
 })
 
 test('AC37: asks only for read access, its own storage and settings, and terminal focus (workspace:write)', () => {

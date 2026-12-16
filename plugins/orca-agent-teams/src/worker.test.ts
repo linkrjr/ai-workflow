@@ -285,3 +285,61 @@ test('moving focus to a sibling workspace turns its workers into sessions, not f
   assert.equal(snap.agents.length, 1)
   await worker.deactivate()
 })
+
+// ---- status bar (AC30, AC31, AC36) ----
+
+const lastBar = (host: ReturnType<typeof hostWith>) => host.callsOf('statusBar.update').at(-1) as Record<string, unknown>
+
+test('AC30: the status bar item shows "<n> running" for the focused workspace and the project\'s workers, and hides again', async () => {
+  const agents: Record<string, unknown[]> = { 'ws-1': [claude('t1')], 'ws-2': [codex('t2'), codex('t3', { state: 'done' })], 'ws-3': [codex('t4')] }
+  const host = hostWith(agents)
+  const worker = await mountWorker(main, { host })
+  await worker.request('snapshot.get')
+  assert.deepEqual(
+    { text: lastBar(host).text, visible: lastBar(host).visible, tone: lastBar(host).tone, icon: lastBar(host).icon },
+    { text: '2 running', visible: true, tone: 'accent', icon: 'bot' }
+  )
+  agents['ws-1'] = []
+  agents['ws-2'] = [codex('t3', { state: 'done' })]
+  await worker.request('snapshot.get')
+  assert.deepEqual(lastBar(host), { id: 'running', visible: false })
+  await worker.deactivate()
+})
+
+test('AC31: while anyone needs the person it adds "· <m> needs you" with the warning tone', async () => {
+  const agents: Record<string, unknown[]> = { 'ws-1': [claude('t1', 'blocked')], 'ws-2': [codex('t2')] }
+  const host = hostWith(agents)
+  const worker = await mountWorker(main, { host })
+  await worker.request('snapshot.get')
+  assert.equal(lastBar(host).text, '2 running · 1 needs you')
+  assert.equal(lastBar(host).tone, 'warning')
+  assert.equal(lastBar(host).icon, 'bell')
+  agents['ws-1'] = [claude('t1', 'working')]
+  await worker.request('snapshot.get')
+  assert.equal(lastBar(host).text, '2 running')
+  assert.equal(lastBar(host).tone, 'accent')
+  await worker.deactivate()
+})
+
+test('the item is only updated when it changes', async () => {
+  const host = hostWith({ 'ws-1': [claude('t1')] })
+  const worker = await mountWorker(main, { host })
+  await worker.request('snapshot.get')
+  const calls = host.callsOf('statusBar.update').length
+  await worker.request('snapshot.get')
+  await worker.request('snapshot.get')
+  assert.equal(host.callsOf('statusBar.update').length, calls)
+  await worker.deactivate()
+})
+
+test('AC36: the item keeps updating on its own, with no panel open', async () => {
+  const agents: Record<string, unknown[]> = { 'ws-1': [] }
+  const host = hostWith(agents)
+  const worker = await mountWorker(main, { host })
+  agents['ws-1'] = [claude('t1')]
+  const started = Date.now()
+  while (Date.now() - started < 2500 && lastBar(host).visible !== true) await new Promise((r) => setTimeout(r, 50))
+  assert.equal(lastBar(host).text, '1 running')
+  assert.ok(Date.now() - started < 2500)
+  await worker.deactivate()
+})
