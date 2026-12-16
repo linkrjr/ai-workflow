@@ -589,6 +589,23 @@ test('AC26: a worker that needs the person is yellow too, with its pending call 
   await view.unmount()
 })
 
+test('AC27: a Claude worker whose subagent holds the waiting call shows that call, not the lead\'s Agent call', async () => {
+  const transcript: WorkerRow['transcript'] = {
+    status: 'ok',
+    lead: { ...lead, current: { label: 'Agent → Review the diff', at: 1 } },
+    subagents: [
+      subagent({ id: 'a1', name: 'reviewer', current: { label: 'Bash → git push --force', at: 9 } }),
+      subagent({ id: 'a2', name: 'done', status: 'completed', current: null })
+    ],
+    total: { tokens: [1, 1, 1, 1], cost: 0.1 },
+    log: []
+  }
+  const view = await open(withWorkers([worker({ state: 'blocked', agent: 'claude', transcript })]))
+  assert.ok(view.find({ type: 'Code', text: 'Bash → git push --force' }))
+  assert.equal(view.find({ type: 'Code', text: 'Agent → Review the diff' }), null)
+  await view.unmount()
+})
+
 test('AC28: the Focus terminal button jumps to the terminal where the person answers, and nothing else', async () => {
   const focused: string[] = []
   const snap: Snapshot = { ...base, agents: [agent], sessions: [needsLead('Bash → x')] }

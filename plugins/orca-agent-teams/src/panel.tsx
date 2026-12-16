@@ -25,7 +25,7 @@ import {
 } from 'orca'
 import { formatClock, formatDuration, formatMoney, formatTokens } from './format'
 import { agentIcon, TEAM_ICON } from './icons'
-import { countNeedsYou, isNeedsYou } from './needs'
+import { countNeedsYou, isNeedsYou, whoNeedsYou } from './needs'
 import type { FinishedWorker, LogEntry, SessionView, Snapshot, TranscriptView, WorkerAgent } from './protocol'
 
 /** What the worker last reported; null until it answers. */
@@ -425,7 +425,11 @@ function WorkerRow({ w }: { w: WorkerAgent }) {
   const state = WORKER_STATE[w.state]
   const needs = isNeedsYou(w.state)
   // What a Claude worker is waiting on, when its transcript has it.
-  const pending = w.transcript?.status === 'ok' ? (w.transcript.lead.current?.label ?? null) : null
+  // Same rule as a session: the newest unanswered call of the lead or a running subagent.
+  const pending =
+    w.transcript?.status === 'ok'
+      ? (whoNeedsYou(w.state, w.transcript.lead.current, w.transcript.subagents)?.call ?? null)
+      : null
   return (
     <Box border={needs ? 'warning' : true} background={needs ? 'warning' : undefined} padding="sm" gap="xs">
       <Row justify="between" align="center" gap="sm">
