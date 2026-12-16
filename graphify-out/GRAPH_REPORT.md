@@ -1,22 +1,22 @@
-# Graph Report - enable-yolo-mode  (2026-11-12)
+# Graph Report - ai-workflow  (2026-12-15)
 
 ## Corpus Check
-- 87 files · ~207,227 words
+- 125 files · ~228,165 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 10 file(s) not represented in the graph (top: (none) 5, .mmd 3, .tar 1)
+- Unclassified: 12 file(s) not represented in the graph (top: (none) 6, .mmd 3, .tar 1)
 
 ## Summary
-- 1106 nodes · 1292 edges · 54 communities (30 shown, 24 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 78 edges (avg confidence: 0.89)
+- 1415 nodes · 1911 edges · 71 communities (43 shown, 28 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 80 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b9a95f8a`
+- Built from commit: `4b5861c8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Engine Plugin API Types
+- claude-code/index.d.ts
 - Agent Teams Pane Hooks
 - Pomodoro Timer Mod
 - Eval Fixtures Todo App
@@ -27,33 +27,33 @@
 - Engine Types Config
 - Linear Script
 - Setup Check Script
-- Plugin Agents And Docs
+- ai-workflow plugin
 - Bypass Mode Spec
 - Team Mode Spec
 - Engineer Agent Rules
-- Plugin Evals
-- URLSearchParams Types
+- sessions.ts
+- panel.tsx
 - Audit Fix Plan
 - Review And QA Gates
 - Plugin State Types
 - Builtin Tool Types
-- AbortSignal Types
+- worker.ts
 - Audit And Refactor Skills
 - Jev Script Tests
 - Status Script Tests
-- AI Workflow TSConfig
-- Pomodoro TSConfig
+- panel.test.tsx
+- Acceptance criteria
 - Pomodoro State Types
-- URL Types
+- sessions.test.ts
 - MCP Tool Types
 - Jev Script
 - Cleanup Script Tests
 - Check Script Tests
 - Ring Sound Generator
-- AbortController Types
-- Engine Interface
-- TextDecoder Types
-- TextEncoder Types
+- test
+- workers.ts
+- ref_orca
+- protocol.ts
 - Eval Scaffold A
 - Eval Scaffold B
 - Small Cluster 40
@@ -66,34 +66,51 @@
 - Small Cluster 47
 - Small Cluster 48
 - Small Cluster 49
-- Intent: Auto-allow permission asks in bypass mode
-- Intent: Show a BYPASS marker in the pane header
-- Intent: Follow the permission mode at each tool call
-- Intent: Skip team mode's git allow-rules question in bypass mode
+- Agent teams (Orca plugin)
+- needs.ts
+- pomodoro.test.tsx
+- URLSearchParams
+- reviewer-catches-cleared-error-refailure/case.yaml
+- status-bar.ts
+- orchestrator-stops-without-acceptance-criteria/case.yaml
+- run-state.test.ts
+- interface
+- interface
+- node-shim.d.ts
+- AbortSignal
+- orca-agent-teams/tsconfig.json
+- URL
+- AbortController
+- TextDecoder
+- TextEncoder
+- atom
+- expect
+- mock
+- tier
 
 ## God Nodes (most connected - your core abstractions)
-1. `register()` - 28 edges
-2. `ai-workflow plugin` - 22 edges
-3. `compilerOptions` - 14 edges
-4. `pomodoroBand()` - 12 edges
-5. `/orchestrator skill (lead)` - 12 edges
-6. `Orchestrator skill` - 12 edges
-7. `Team mode spec` - 11 edges
-8. `tdd skill` - 11 edges
-9. `Pomodoro timer mod spec` - 11 edges
-10. `linear.sh script` - 10 edges
+1. `register()` - 25 edges
+2. `ai-workflow plugin` - 23 edges
+3. `activate()` - 15 edges
+4. `compilerOptions` - 14 edges
+5. `feed()` - 14 edges
+6. `Section()` - 12 edges
+7. `pomodoroBand()` - 12 edges
+8. `/orchestrator skill (lead)` - 12 edges
+9. `Orchestrator skill` - 12 edges
+10. `TranscriptReader` - 11 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Affected users and systems` --references--> `say()`  [INFERRED]
-  intent/2026-11-12-log-bypass-allows.md → plugins/ai-workflow/hooks/register.tsx
-- `Constraints` --references--> `say()`  [INFERRED]
-  intent/2026-11-12-log-bypass-allows.md → plugins/ai-workflow/hooks/register.tsx
-- `Flaw 2: nothing tests the merged result` --rationale_for--> `Final gate`  [INFERRED]
-  docs/workflow-audit-2026-11-04.md → README.md
-- `Flaw 1: leftover state hijacks new specs` --rationale_for--> `Run state (tmp/team/<spec slug>/)`  [INFERRED]
-  docs/workflow-audit-2026-11-04.md → README.md
+- `Plugin evals (orchestrator-stops-without-acceptance-criteria, reviewer-catches-cleared-error-refailure)` --references--> `Eval: orchestrator stops without acceptance criteria`  [INFERRED]
+  docs/workflow-audit-plan-2026-11-04.md → plugins/ai-workflow/evals/orchestrator-stops-without-acceptance-criteria/case.yaml
 - `CI workflow` --references--> `ai-workflow plugin`  [INFERRED]
   .github/workflows/ci.yml → README.md
+- `Eval: orchestrator stops without acceptance criteria` --references--> `/orchestrator skill (lead)`  [INFERRED]
+  plugins/ai-workflow/evals/orchestrator-stops-without-acceptance-criteria/case.yaml → README.md
+- `Eval: orchestrator stops without acceptance criteria` --references--> `Acceptance criteria (AC)`  [INFERRED]
+  plugins/ai-workflow/evals/orchestrator-stops-without-acceptance-criteria/case.yaml → README.md
+- `Eval: orchestrator stops without acceptance criteria` --references--> `/workshop skill`  [INFERRED]
+  plugins/ai-workflow/evals/orchestrator-stops-without-acceptance-criteria/case.yaml → README.md
 
 ## Import Cycles
 - None detected.
@@ -108,18 +125,18 @@
 - **Writing-for-agents load and disclosure model** — plugins_ai_workflow_skills_writing_for_agents_skill_context_pointer, plugins_ai_workflow_skills_writing_for_agents_skill_two_loads, plugins_ai_workflow_skills_writing_for_agents_skill_progressive_disclosure, plugins_ai_workflow_skills_writing_for_agents_skill_mechanics_model_invoked_skill, plugins_ai_workflow_skills_writing_for_agents_skill_mechanics_router_skill [INFERRED 0.85]
 - **Pomodoro spec split into T1-T4 intents** — plugins_pomodoro_docs_specs_pomodoro_timer_mod, plugins_pomodoro_intent_2026_11_01_pomodoro_timer_core, plugins_pomodoro_intent_2026_11_01_pomodoro_shared_daily_count, plugins_pomodoro_intent_2026_11_01_pomodoro_ring_sound, plugins_pomodoro_intent_2026_11_01_pomodoro_ring_setting [INFERRED 0.95]
 
-## Communities (54 total, 24 thin omitted)
+## Communities (71 total, 28 thin omitted)
 
-### Community 0 - "Engine Plugin API Types"
+### Community 0 - "claude-code/index.d.ts"
 Cohesion: 0.00
-Nodes (641): AgentCallRecord, AgentInfo, AgentLoop, AgentOfferInput, AgentOfferResult, AgentSpawnArgs, AgentSpawnInput, AgentSpawnResult (+633 more)
+Nodes (643): claude-code, AgentCallRecord, AgentInfo, AgentLoop, AgentOfferInput, AgentOfferResult, AgentSpawnArgs, AgentSpawnInput (+635 more)
 
 ### Community 1 - "Agent Teams Pane Hooks"
-Cohesion: 0.05
-Nodes (61): Affected users and systems, Constraints, Intent: Log each bypass auto-allow in the session log, Open questions, Out of scope, Problem, Proposed outcome, AGENT_ICON_SIZE (+53 more)
+Cohesion: 0.06
+Nodes (54): AGENT_ICON_SIZE, AGENT_ICONS, Icon, TEAM_ICON, TEAM_ICON_SIZE, agentIcon(), answerAsk(), answers (+46 more)
 
 ### Community 2 - "Pomodoro Timer Mod"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (29): alert(), clock(), closePomodoro(), Config, countOne(), dayOf(), IDLE, isRunning() (+21 more)
 
 ### Community 3 - "Eval Fixtures Todo App"
@@ -127,24 +144,24 @@ Cohesion: 0.09
 Nodes (26): Eval: orchestrator stops without acceptance criteria (prompt), Eval case: reviewer catches cleared-error refailure, AC12: disabled control while saving, inline save error, Todo API contract (/api/todos), Todo app run context (fixture), Intent T4: Clear save errors on any successful action, Grader: names the refailure bug, Grader: code-reviewer dispatched (+18 more)
 
 ### Community 4 - "Patch And TDD Skills"
-Cohesion: 0.10
-Nodes (27): Surgical Patch OpenAI agent config, surgical-patch skill, TDD OpenAI agent config, When to Mock (tdd/mocking.md), Dependency injection for mockability, SDK-style interfaces over generic fetchers, Mock only at system boundaries, tdd skill (+19 more)
+Cohesion: 0.07
+Nodes (34): interface, default_prompt, display_name, short_description, surgical-patch skill, interface, display_name, short_description (+26 more)
 
 ### Community 5 - "Setup And Workshop Skills"
 Cohesion: 0.13
 Nodes (22): setup skill, Agent teams settings (CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS, CLAUDE_CODE_ENABLE_TODO_TOOLS), check.sh preflight script, Git permissions allowlist (commit, merge, push to feature/*), workshop skill, jev.sh spec-check, Scoping from an audit (TECH_DEBT_AUDIT.md), Spec template (Type, Tech stack, ACs, Scope) (+14 more)
 
 ### Community 6 - "pane.test.tsx"
-Cohesion: 0.10
-Nodes (12): now(), BAND, buildTask, PANE, pending(), settle(), BAND, boot() (+4 more)
+Cohesion: 0.18
+Nodes (5): BAND, buildTask, PANE, pending(), settle()
 
 ### Community 7 - "CI Workflow"
-Cohesion: 0.12
-Nodes (15): CI workflow, CI mod tests (claude plugin test), CI marketplace and plugin validation, CI lint: no working-directory script paths, CI lint: per-spec run state paths, CI script tests (jev, linear, cleanup, status, check), CI type check (tsc 5.8.3), ai-workflow 1.4.0 workflow audit (+7 more)
+Cohesion: 0.14
+Nodes (14): CI workflow, CI mod tests (claude plugin test), CI marketplace and plugin validation, CI lint: no working-directory script paths, CI lint: per-spec run state paths, CI script tests (jev, linear, cleanup, status, check), CI type check (tsc 5.8.3), ai-workflow 1.4.0 workflow audit (+6 more)
 
 ### Community 8 - "Engine Types Config"
-Cohesion: 0.12
-Nodes (15): compilerOptions, jsx, jsxFactory, jsxFragmentFactory, lib, module, moduleResolution, noEmit (+7 more)
+Cohesion: 0.09
+Nodes (19): compilerOptions, jsx, jsxFactory, jsxFragmentFactory, lib, module, moduleResolution, noEmit (+11 more)
 
 ### Community 9 - "Linear Script"
 Cohesion: 0.27
@@ -154,41 +171,49 @@ Nodes (14): ensure_label_id(), ensure_label_ids(), find_project_id(), find_state
 Cohesion: 0.23
 Nodes (7): chrome(), gh_auth(), have(), line(), need(), check.sh script, want()
 
-### Community 11 - "Plugin Agents And Docs"
-Cohesion: 0.21
-Nodes (12): Ticket review STATUS (REPRODUCED / NOT REPRODUCED / BLOCKED / PARTIAL), ticket-reviewer agent, writer agent, ai-workflow plugin, engine-types/ committed engine types, Live state (state.md), Claude Code marketplace (marketplace.json), openapi skill (+4 more)
+### Community 11 - "ai-workflow plugin"
+Cohesion: 0.13
+Nodes (22): ai-workflow 2.0.0 release, Examples README, Due-date reminders spec (example), Ticket review STATUS (REPRODUCED / NOT REPRODUCED / BLOCKED / PARTIAL), ticket-reviewer agent, writer agent, Eval: orchestrator stops without acceptance criteria, Grader: no Agent tool calls (+14 more)
 
 ### Community 12 - "Bypass Mode Spec"
-Cohesion: 0.22
+Cohesion: 0.24
 Nodes (7): Bypass mode auto-allow spec, BYPASS pane header marker, Bypass session-log line, Agent teams pane (hooks/register.tsx), Auto mode permissions, Git allow rules (commit, merge, push feature/*), /ai-workflow:setup skill and check.sh preflight
 
 ### Community 13 - "Team Mode Spec"
-Cohesion: 0.29
-Nodes (5): Agent team shared task list, Team mode spec, One-hour teammate prompt cache, fullstack-engineer agent, /orchestrator skill (lead)
+Cohesion: 0.39
+Nodes (4): Agent team shared task list, Team mode spec, One-hour teammate prompt cache, fullstack-engineer agent
 
 ### Community 14 - "Engineer Agent Rules"
 Cohesion: 0.29
 Nodes (6): Engineers avoid Edit/Write (heredoc writes), backend-engineer agent, designer agent, Rendered design storyboard (storyboard.png), frontend-engineer agent, Bundled skills (tdd, surgical-patch, safe-refactor, writing-for-agents, handoff)
 
-### Community 15 - "Plugin Evals"
-Cohesion: 0.25
-Nodes (9): Plugin evals (orchestrator-stops-without-acceptance-criteria, reviewer-catches-cleared-error-refailure), Examples README, Due-date reminders spec (example), Eval: orchestrator stops without acceptance criteria, Grader: no Agent tool calls, Grader: orchestrator skill fired, Grader: response mentions workshop, Acceptance criteria (AC) (+1 more)
+### Community 15 - "sessions.ts"
+Cohesion: 0.06
+Nodes (62): costLine(), costOf(), describeCall(), emptyTokens(), formatDuration(), formatRate(), KINDS, mask() (+54 more)
+
+### Community 16 - "panel.tsx"
+Cohesion: 0.11
+Nodes (34): formatClock(), formatMoney(), formatTokens(), AGENT_ICONS, agentIcon(), TEAM_ICON, AgentBox(), BoxProps (+26 more)
 
 ### Community 17 - "Audit Fix Plan"
 Cohesion: 0.25
-Nodes (5): AC26 cost target ($7.60, <30 min), Agent baseline token breakdown (skill listing ~9k), ai-workflow 2.0.0 release, Audit fix plan (10 phases), Team mode test runs (simple-test-todo-4/5)
+Nodes (5): AC26 cost target ($7.60, <30 min), Agent baseline token breakdown (skill listing ~9k), Plugin evals (orchestrator-stops-without-acceptance-criteria, reviewer-catches-cleared-error-refailure), Audit fix plan (10 phases), Team mode test runs (simple-test-todo-4/5)
 
 ### Community 18 - "Review And QA Gates"
-Cohesion: 0.36
-Nodes (5): code-reviewer agent, Gate routes blockers directly to engineers via SendMessage, qa-tester agent, Review/QA round, Verdict (CLEAN / FINDINGS / BLOCKED)
+Cohesion: 0.27
+Nodes (6): Flaw 4: QA can pass with an AC untested, code-reviewer agent, Gate routes blockers directly to engineers via SendMessage, qa-tester agent, Review/QA round, Verdict (CLEAN / FINDINGS / BLOCKED)
 
 ### Community 19 - "Plugin State Types"
 Cohesion: 0.29
-Nodes (6): Ask, claude-code, Leader, LogLine, PluginState, Subagent
+Nodes (6): Ask, claude-code, PluginState, Leader, LogLine, Subagent
 
 ### Community 20 - "Builtin Tool Types"
 Cohesion: 0.40
-Nodes (4): RFC-3339, BuiltinToolInputs, BuiltinToolResults, claude-code
+Nodes (4): RFC-3339, claude-code, BuiltinToolInputs, BuiltinToolResults
+
+### Community 21 - "worker.ts"
+Cohesion: 0.18
+Nodes (20): DEFAULT_SETTINGS, emptySnapshot(), findFocused(), Host, isClaude(), ListedWorkspace, OrcaRead, RawAgent (+12 more)
 
 ### Community 22 - "Audit And Refactor Skills"
 Cohesion: 0.50
@@ -202,53 +227,97 @@ Nodes (3): assert_exit1(), check(), test_jev.sh script
 Cohesion: 0.83
 Nodes (3): check(), run(), test_status.sh script
 
-### Community 25 - "AI Workflow TSConfig"
-Cohesion: 0.50
-Nodes (3): extends, include, ../../engine-types/tsconfig.json
+### Community 25 - "panel.test.tsx"
+Cohesion: 0.11
+Nodes (11): agent, base, Finished, lead, LOG, needsLead(), ok(), Session (+3 more)
 
-### Community 26 - "Pomodoro TSConfig"
-Cohesion: 0.50
-Nodes (3): extends, include, ../../engine-types/tsconfig.json
+### Community 26 - "Acceptance criteria"
+Cohesion: 0.11
+Nodes (17): Acceptance criteria, Access and permissions, Business rules, Detailed behaviour, Needs you, Orca agent teams plugin, Panel and sessions, Problem (+9 more)
 
 ### Community 27 - "Pomodoro State Types"
 Cohesion: 0.50
 Nodes (3): claude-code, PluginState, Pomodoro
 
-### Community 51 - "Intent: Auto-allow permission asks in bypass mode"
-Cohesion: 0.25
-Nodes (7): Affected users and systems, Constraints, Intent: Auto-allow permission asks in bypass mode, Open questions, Out of scope, Problem, Proposed outcome
+### Community 28 - "sessions.test.ts"
+Cohesion: 0.13
+Nodes (6): blocked(), claude(), codex, ctx, leadRow(), reply()
 
-### Community 52 - "Intent: Show a BYPASS marker in the pane header"
-Cohesion: 0.25
-Nodes (7): Affected users and systems, Constraints, Intent: Show a BYPASS marker in the pane header, Open questions, Out of scope, Problem, Proposed outcome
+### Community 34 - "test"
+Cohesion: 0.12
+Nodes (15): run, jobs, test, name, on, pull_request, push, branches (+7 more)
 
-### Community 53 - "Intent: Follow the permission mode at each tool call"
-Cohesion: 0.25
-Nodes (7): Affected users and systems, Constraints, Intent: Follow the permission mode at each tool call, Open questions, Out of scope, Problem, Proposed outcome
+### Community 35 - "workers.ts"
+Cohesion: 0.21
+Nodes (8): FinishedWorker, WorkerAgent, mapOutcome(), Outcome, Seen, claudeWorker(), worker(), WorkerTracker
 
-### Community 54 - "Intent: Skip team mode's git allow-rules question in bypass mode"
+### Community 36 - "ref_orca"
+Cohesion: 0.14
+Nodes (5): Manifest, manifest, workspace, ctx, workspaces
+
+### Community 37 - "protocol.ts"
+Cohesion: 0.17
+Nodes (9): LeadView, orca, PluginPanelEvents, PluginRequests, OrcaAgent, SessionView, Settings, Tokens4 (+1 more)
+
+### Community 50 - "Agent teams (Orca plugin)"
+Cohesion: 0.18
+Nodes (10): Agent teams (Orca plugin), Develop, Install and load, Read-only, Refresh, Requirements, Settings, Status bar item (+2 more)
+
+### Community 51 - "needs.ts"
+Cohesion: 0.31
+Nodes (6): Call, countNeedsYou(), isNeedsYou(), whoNeedsYou(), Snapshot, SubagentView
+
+### Community 52 - "pomodoro.test.tsx"
+Cohesion: 0.22
+Nodes (8): BAND, boot(), buttonKeys(), foreign(), NOV1, partOf(), run(), SLOW
+
+### Community 54 - "reviewer-catches-cleared-error-refailure/case.yaml"
+Cohesion: 0.22
+Nodes (8): context, scaffold_script, description, expected_outcome, name, runs, schema_version, tags
+
+### Community 55 - "status-bar.ts"
+Cohesion: 0.33
+Nodes (6): isRunning(), statusBarUpdate(), StatusUpdate, agent(), worker(), who()
+
+### Community 56 - "orchestrator-stops-without-acceptance-criteria/case.yaml"
 Cohesion: 0.25
-Nodes (7): Affected users and systems, Constraints, Intent: Skip team mode's git allow-rules question in bypass mode, Open questions, Out of scope, Problem, Proposed outcome
+Nodes (7): context, scaffold_script, description, name, runs, schema_version, tags
+
+### Community 58 - "interface"
+Cohesion: 0.33
+Nodes (5): interface, display_name, short_description, policy, allow_implicit_invocation
+
+### Community 59 - "interface"
+Cohesion: 0.40
+Nodes (4): interface, default_prompt, display_name, short_description
+
+### Community 60 - "node-shim.d.ts"
+Cohesion: 0.40
+Nodes (3): node:fs, node:os, node:path
+
+### Community 62 - "orca-agent-teams/tsconfig.json"
+Cohesion: 0.50
+Nodes (3): extends, include, ./.orca/types/tsconfig.json
 
 ## Knowledge Gaps
-- **50 isolated node(s):** `RFC-3339`, `STUB_LOG`, `../../engine-types/tsconfig.json`, `../../engine-types/tsconfig.json`, `derive` (+45 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 846 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **24 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **50 isolated node(s):** `RFC-3339`, `STUB_LOG`, `./.orca/types/tsconfig.json`, `atom`, `derive` (+45 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 970 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **28 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `now()` connect `pane.test.tsx` to `Engine Plugin API Types`?**
-  _High betweenness centrality (0.010) - this node is a cross-community bridge._
-- **What connects `RFC-3339`, `STUB_LOG`, `../../engine-types/tsconfig.json` to the rest of the system?**
+- **Why does `URLSearchParams` connect `URLSearchParams` to `claude-code/index.d.ts`?**
+  _High betweenness centrality (0.004) - this node is a cross-community bridge._
+- **Are the 2 inferred relationships involving `activate()` (e.g. with `refresh()` and `.clear()`) actually correct?**
+  _`activate()` has 2 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `RFC-3339`, `STUB_LOG`, `./.orca/types/tsconfig.json` to the rest of the system?**
   _50 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Engine Plugin API Types` be split into smaller, more focused modules?**
-  _Cohesion score 0.0030816640986132513 - nodes in this community are weakly interconnected._
-- **Why does `URLSearchParams` connect `URLSearchParams Types` to `Engine Plugin API Types`?**
-  _High betweenness centrality (0.006) - this node is a cross-community bridge._
+- **Should `claude-code/index.d.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.003067484662576687 - nodes in this community are weakly interconnected._
+- **Why does `ai-workflow plugin` connect `ai-workflow plugin` to `CI Workflow`, `Bypass Mode Spec`, `Team Mode Spec`, `Engineer Agent Rules`, `Review And QA Gates`, `Agent teams (Orca plugin)`?**
+  _High betweenness centrality (0.003) - this node is a cross-community bridge._
 - **Should `Agent Teams Pane Hooks` be split into smaller, more focused modules?**
-  _Cohesion score 0.052083333333333336 - nodes in this community are weakly interconnected._
-- **Should `Eval Fixtures Todo App` be split into smaller, more focused modules?**
-  _Cohesion score 0.0896551724137931 - nodes in this community are weakly interconnected._
-- **Should `Patch And TDD Skills` be split into smaller, more focused modules?**
-  _Cohesion score 0.09788359788359788 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06015037593984962 - nodes in this community are weakly interconnected._
+- **Why does `AbortSignal` connect `AbortSignal` to `claude-code/index.d.ts`?**
+  _High betweenness centrality (0.001) - this node is a cross-community bridge._
