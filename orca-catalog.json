@@ -5,7 +5,7 @@
   "owner": "linkrjr",
   "plugins": [
     {
-      "id": "linkrjr.orca-agent-teams",
+      "id": "linkrjr.agent-teams",
       "source": {
         "kind": "git",
         "url": "https://github.com/linkrjr/ai-workflow.git",
@@ -19,8 +19,8 @@
       "releases": [
         {
           "version": "0.1.0",
-          "commit": "294aceb84e9e6d93f2454ae14e7a4f8cdf68f626",
-          "contentHash": "0548b7765a1e211d799a12b7492077ab3bdfb14b29e894319d56d71f5dc59935",
+          "commit": "43b88d2b4742f72166b725194185fef8b031ea83",
+          "contentHash": "f1867a9fa6a95077c48e730e228e9bbd1e5da2c14dc8a784b0e28f82c87a4a57",
           "execution": "trusted-worker",
           "minimumOrca": "1.4.259",
           "name": "Agent teams",
