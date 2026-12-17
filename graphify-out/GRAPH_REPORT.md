@@ -1,17 +1,17 @@
-# Graph Report - ai-workflow  (2026-12-15)
+# Graph Report - github-page  (2026-12-16)
 
 ## Corpus Check
-- 125 files · ~228,165 words
+- 130 files · ~230,527 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 12 file(s) not represented in the graph (top: (none) 6, .mmd 3, .tar 1)
+- Unclassified: 14 file(s) not represented in the graph (top: (none) 7, .mmd 3, .tar 1)
 
 ## Summary
-- 1415 nodes · 1911 edges · 71 communities (43 shown, 28 thin omitted)
+- 1464 nodes · 1960 edges · 74 communities (45 shown, 29 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 80 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4b5861c8`
+- Built from commit: `c9dc1322`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -41,7 +41,7 @@
 - Audit And Refactor Skills
 - Jev Script Tests
 - Status Script Tests
-- panel.test.tsx
+- pages.yml
 - Acceptance criteria
 - Pomodoro State Types
 - sessions.test.ts
@@ -67,7 +67,7 @@
 - Small Cluster 48
 - Small Cluster 49
 - Agent teams (Orca plugin)
-- needs.ts
+- GitHub Pages landing page for ai-workflow
 - pomodoro.test.tsx
 - URLSearchParams
 - reviewer-catches-cleared-error-refailure/case.yaml
@@ -87,13 +87,16 @@
 - expect
 - mock
 - tier
+- orca-catalog.json
+- test_check-site-links.sh
+- check-site-links.sh
 
 ## God Nodes (most connected - your core abstractions)
 1. `register()` - 25 edges
 2. `ai-workflow plugin` - 23 edges
 3. `activate()` - 15 edges
-4. `compilerOptions` - 14 edges
-5. `feed()` - 14 edges
+4. `feed()` - 14 edges
+5. `compilerOptions` - 14 edges
 6. `Section()` - 12 edges
 7. `pomodoroBand()` - 12 edges
 8. `/orchestrator skill (lead)` - 12 edges
@@ -105,9 +108,9 @@
   docs/workflow-audit-plan-2026-11-04.md → plugins/ai-workflow/evals/orchestrator-stops-without-acceptance-criteria/case.yaml
 - `CI workflow` --references--> `ai-workflow plugin`  [INFERRED]
   .github/workflows/ci.yml → README.md
-- `Eval: orchestrator stops without acceptance criteria` --references--> `/orchestrator skill (lead)`  [INFERRED]
-  plugins/ai-workflow/evals/orchestrator-stops-without-acceptance-criteria/case.yaml → README.md
 - `Eval: orchestrator stops without acceptance criteria` --references--> `Acceptance criteria (AC)`  [INFERRED]
+  plugins/ai-workflow/evals/orchestrator-stops-without-acceptance-criteria/case.yaml → README.md
+- `Eval: orchestrator stops without acceptance criteria` --references--> `/orchestrator skill (lead)`  [INFERRED]
   plugins/ai-workflow/evals/orchestrator-stops-without-acceptance-criteria/case.yaml → README.md
 - `Eval: orchestrator stops without acceptance criteria` --references--> `/workshop skill`  [INFERRED]
   plugins/ai-workflow/evals/orchestrator-stops-without-acceptance-criteria/case.yaml → README.md
@@ -125,7 +128,7 @@
 - **Writing-for-agents load and disclosure model** — plugins_ai_workflow_skills_writing_for_agents_skill_context_pointer, plugins_ai_workflow_skills_writing_for_agents_skill_two_loads, plugins_ai_workflow_skills_writing_for_agents_skill_progressive_disclosure, plugins_ai_workflow_skills_writing_for_agents_skill_mechanics_model_invoked_skill, plugins_ai_workflow_skills_writing_for_agents_skill_mechanics_router_skill [INFERRED 0.85]
 - **Pomodoro spec split into T1-T4 intents** — plugins_pomodoro_docs_specs_pomodoro_timer_mod, plugins_pomodoro_intent_2026_11_01_pomodoro_timer_core, plugins_pomodoro_intent_2026_11_01_pomodoro_shared_daily_count, plugins_pomodoro_intent_2026_11_01_pomodoro_ring_sound, plugins_pomodoro_intent_2026_11_01_pomodoro_ring_setting [INFERRED 0.95]
 
-## Communities (71 total, 28 thin omitted)
+## Communities (74 total, 29 thin omitted)
 
 ### Community 0 - "claude-code/index.d.ts"
 Cohesion: 0.00
@@ -189,11 +192,11 @@ Nodes (6): Engineers avoid Edit/Write (heredoc writes), backend-engineer agent, 
 
 ### Community 15 - "sessions.ts"
 Cohesion: 0.06
-Nodes (62): costLine(), costOf(), describeCall(), emptyTokens(), formatDuration(), formatRate(), KINDS, mask() (+54 more)
+Nodes (63): costLine(), costOf(), describeCall(), emptyTokens(), formatDuration(), formatRate(), KINDS, mask() (+55 more)
 
 ### Community 16 - "panel.tsx"
-Cohesion: 0.11
-Nodes (34): formatClock(), formatMoney(), formatTokens(), AGENT_ICONS, agentIcon(), TEAM_ICON, AgentBox(), BoxProps (+26 more)
+Cohesion: 0.06
+Nodes (45): formatClock(), formatMoney(), formatTokens(), AGENT_ICONS, agentIcon(), TEAM_ICON, AgentBox(), BoxProps (+37 more)
 
 ### Community 17 - "Audit Fix Plan"
 Cohesion: 0.25
@@ -212,8 +215,8 @@ Cohesion: 0.40
 Nodes (4): RFC-3339, claude-code, BuiltinToolInputs, BuiltinToolResults
 
 ### Community 21 - "worker.ts"
-Cohesion: 0.18
-Nodes (20): DEFAULT_SETTINGS, emptySnapshot(), findFocused(), Host, isClaude(), ListedWorkspace, OrcaRead, RawAgent (+12 more)
+Cohesion: 0.19
+Nodes (19): DEFAULT_SETTINGS, emptySnapshot(), findFocused(), Host, isClaude(), ListedWorkspace, OrcaRead, RawAgent (+11 more)
 
 ### Community 22 - "Audit And Refactor Skills"
 Cohesion: 0.50
@@ -227,9 +230,9 @@ Nodes (3): assert_exit1(), check(), test_jev.sh script
 Cohesion: 0.83
 Nodes (3): check(), run(), test_status.sh script
 
-### Community 25 - "panel.test.tsx"
-Cohesion: 0.11
-Nodes (11): agent, base, Finished, lead, LOG, needsLead(), ok(), Session (+3 more)
+### Community 25 - "pages.yml"
+Cohesion: 0.08
+Nodes (24): concurrency, cancel-in-progress, group, environment, runs-on, steps, name, url (+16 more)
 
 ### Community 26 - "Acceptance criteria"
 Cohesion: 0.11
@@ -245,7 +248,7 @@ Nodes (6): blocked(), claude(), codex, ctx, leadRow(), reply()
 
 ### Community 34 - "test"
 Cohesion: 0.12
-Nodes (15): run, jobs, test, name, on, pull_request, push, branches (+7 more)
+Nodes (18): run, jobs, site-links, test, name, on, pull_request, push (+10 more)
 
 ### Community 35 - "workers.ts"
 Cohesion: 0.21
@@ -256,16 +259,16 @@ Cohesion: 0.14
 Nodes (5): Manifest, manifest, workspace, ctx, workspaces
 
 ### Community 37 - "protocol.ts"
-Cohesion: 0.17
-Nodes (9): LeadView, orca, PluginPanelEvents, PluginRequests, OrcaAgent, SessionView, Settings, Tokens4 (+1 more)
+Cohesion: 0.16
+Nodes (13): Call, countNeedsYou(), isNeedsYou(), whoNeedsYou(), LeadView, orca, PluginPanelEvents, PluginRequests (+5 more)
 
 ### Community 50 - "Agent teams (Orca plugin)"
 Cohesion: 0.18
 Nodes (10): Agent teams (Orca plugin), Develop, Install and load, Read-only, Refresh, Requirements, Settings, Status bar item (+2 more)
 
-### Community 51 - "needs.ts"
-Cohesion: 0.31
-Nodes (6): Call, countNeedsYou(), isNeedsYou(), whoNeedsYou(), Snapshot, SubagentView
+### Community 51 - "GitHub Pages landing page for ai-workflow"
+Cohesion: 0.22
+Nodes (8): Acceptance criteria, Access and permissions, Business rules, Detailed behaviour, GitHub Pages landing page for ai-workflow, Problem, Scope, User stories
 
 ### Community 52 - "pomodoro.test.tsx"
 Cohesion: 0.22
@@ -276,8 +279,8 @@ Cohesion: 0.22
 Nodes (8): context, scaffold_script, description, expected_outcome, name, runs, schema_version, tags
 
 ### Community 55 - "status-bar.ts"
-Cohesion: 0.33
-Nodes (6): isRunning(), statusBarUpdate(), StatusUpdate, agent(), worker(), who()
+Cohesion: 0.27
+Nodes (8): Snapshot, isRunning(), STATUS_ITEM, statusBarUpdate(), StatusUpdate, agent(), worker(), who()
 
 ### Community 56 - "orchestrator-stops-without-acceptance-criteria/case.yaml"
 Cohesion: 0.25
@@ -299,19 +302,27 @@ Nodes (3): node:fs, node:os, node:path
 Cohesion: 0.50
 Nodes (3): extends, include, ./.orca/types/tsconfig.json
 
+### Community 71 - "orca-catalog.json"
+Cohesion: 0.33
+Nodes (5): catalogVersion, name, owner, plugins, $schema
+
+### Community 72 - "test_check-site-links.sh"
+Cohesion: 0.83
+Nodes (3): expect(), fixture(), test_check-site-links.sh script
+
 ## Knowledge Gaps
-- **50 isolated node(s):** `RFC-3339`, `STUB_LOG`, `./.orca/types/tsconfig.json`, `atom`, `derive` (+45 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 970 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **28 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **50 isolated node(s):** `RFC-3339`, `derive`, `describe`, `memberOf`, `read` (+45 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 998 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **29 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `URLSearchParams` connect `URLSearchParams` to `claude-code/index.d.ts`?**
-  _High betweenness centrality (0.004) - this node is a cross-community bridge._
+  _High betweenness centrality (0.003) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `activate()` (e.g. with `refresh()` and `.clear()`) actually correct?**
   _`activate()` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `RFC-3339`, `STUB_LOG`, `./.orca/types/tsconfig.json` to the rest of the system?**
+- **What connects `RFC-3339`, `derive`, `describe` to the rest of the system?**
   _50 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `claude-code/index.d.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.003067484662576687 - nodes in this community are weakly interconnected._
@@ -319,5 +330,5 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.003) - this node is a cross-community bridge._
 - **Should `Agent Teams Pane Hooks` be split into smaller, more focused modules?**
   _Cohesion score 0.06015037593984962 - nodes in this community are weakly interconnected._
-- **Why does `AbortSignal` connect `AbortSignal` to `claude-code/index.d.ts`?**
+- **Why does `/orchestrator skill (lead)` connect `ai-workflow plugin` to `Audit Fix Plan`, `Review And QA Gates`, `Bypass Mode Spec`, `Team Mode Spec`?**
   _High betweenness centrality (0.001) - this node is a cross-community bridge._
