@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ai-workflow: from feature idea to shipped, reviewed code with Claude Code</title>
+<meta name="description" content="ai-workflow is a Claude Code plugin: /workshop turns a feature idea into a spec, /orchestrator ships it through design, review, QA and docs.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F6F8">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B1218">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+<div class="wrap">
+<p class="eyebrow">Claude Code plugin</p>
+<h1>ai<span>-</span>workflow</h1>
+<p class="pitch">Turn a feature idea into shipped, reviewed, documented code with Claude Code.</p>
+<p class="cta"><a class="btn btn-p" href="https://github.com/linkrjr/ai-workflow">View on GitHub</a><a class="btn btn-g" href="#install">Install</a></p>
+</div>
+</header>
+<main>
+<section class="sec">
+<div class="wrap">
+<h2><span class="idx" aria-hidden="true">01</span>How it works</h2>
+<ol class="steps">
+<li><h3><code>/workshop</code></h3><p>Interviews you into an approved spec.</p></li>
+<li><h3><code>/orchestrator</code></h3><p>Runs that spec through a lead and subagents.</p></li>
+</ol>
+<ol class="stages" aria-label="Orchestrator stages">
+<li><span class="n">01</span><span class="nm">Prepare</span><span class="ds">Split the spec into tasks</span></li>
+<li><span class="n">02</span><span class="nm">Design</span><span class="ds">Optional UI/UX pass</span></li>
+<li><span class="n">03</span><span class="nm">Implement</span><span class="ds">Engineers build in parallel</span></li>
+<li class="gate"><span class="n">04</span><span class="nm">Review/QA</span><span class="ds">Nothing merges without both</span><span class="tag">Mandatory gate</span></li>
+<li><span class="n">05</span><span class="nm">Document</span><span class="ds">Writer updates the docs</span></li>
+<li><span class="n">06</span><span class="nm">Report</span><span class="ds">What changed, what was tested</span></li>
+</ol>
+<p class="callout">Code review and QA are mandatory gates, and no change merges without both. Jev signals are optional and advisory.</p>
+</div>
+</section>
+<section class="sec">
+<div class="wrap">
+<h2><span class="idx" aria-hidden="true">02</span>Agents</h2>
+<ul class="agents">
+<li><code>ticket-reviewer</code><p>Conditional reproduction gate for BUG and TICKET specs, before any other agent starts.</p></li>
+<li><code>designer</code><p>Conditional UI/UX pass, before any frontend work starts.</p></li>
+<li><code>backend-engineer</code><p>Implementation worker scoped to the server layer.</p></li>
+<li><code>frontend-engineer</code><p>Implementation worker scoped to the client layer.</p></li>
+<li><code>fullstack-engineer</code><p>Team mode's engineer: builds its tasks, server and client, in its own worktree.</p></li>
+<li><code>code-reviewer</code><span class="tag">Gate</span><p>Read-only review of every change against the spec.</p></li>
+<li><code>qa-tester</code><span class="tag">Gate</span><p>Read-only functional pass: runs the project and exercises every API, UI and CLI surface.</p></li>
+<li><code>writer</code><p>Final documentation pass, after review and QA are clean.</p></li>
+</ul>
+</div>
+</section>
+<section class="sec">
+<div class="wrap">
+<h2><span class="idx" aria-hidden="true">03</span>Other commands</h2>
+<dl class="cmds">
+<div><dt><code>/audit</code></dt><dd>Tech-debt and architecture audit. Writes <code>TECH_DEBT_AUDIT.md</code> with file-cited findings, sorted by severity.</dd></div>
+<div><dt><code>/openapi</code></dt><dd>Writes an OpenAPI spec for a backend's public endpoints.</dd></div>
+<div><dt><code>/ai-workflow:setup</code></dt><dd>Checks what ai-workflow needs on this machine and offers to install what's missing.</dd></div>
+</dl>
+</div>
+</section>
+<section class="sec" id="install">
+<div class="wrap">
+<h2><span class="idx" aria-hidden="true">04</span>Install</h2>
+<figure class="install-fig">
+<figcaption class="cap">Run in Claude Code</figcaption>
+<pre class="cmd" tabindex="0" role="region" aria-label="Install commands"><code><span class="c">/plugin</span> marketplace add linkrjr/ai-workflow
+<span class="c">/plugin</span> install ai-workflow@ai-workflow
+<span class="c">/ai-workflow:setup</span></code></pre>
+</figure>
+<p class="hint">Click the block to select all three commands, then copy.</p>
+<p class="after"><a href="https://github.com/linkrjr/ai-workflow/blob/main/README.md#setup--prerequisites">Prerequisites and setup in the README &rarr;</a></p>
+</div>
+</section>
+<section class="sec">
+<div class="wrap">
+<h2><span class="idx" aria-hidden="true">05</span>Also in this marketplace</h2>
+<div class="cards">
+<div class="card"><h3><code>pomodoro</code></h3><p>A /pomodoro timer above the prompt: work and break phases, a ring at each end.</p><div class="sp"><pre class="cmd sm" tabindex="0" role="region" aria-label="Install pomodoro"><code><span class="c">/plugin</span> install pomodoro@ai-workflow</code></pre></div></div>
+<div class="card"><h3><code>orca-agent-teams</code></h3><p>An Orca plugin, not a Claude Code one: an Agent teams panel with the lead and subagents of each Claude session.</p><p class="sp"><a href="https://github.com/linkrjr/ai-workflow/blob/main/plugins/orca-agent-teams/README.md">README on GitHub &rarr;</a></p></div>
+</div>
+</div>
+</section>
+</main>
+<footer class="foot">
+<div class="wrap">
+<p>Released under the MIT licence by Ronaldo Gomes.</p>
+<p><a href="https://github.com/linkrjr/ai-workflow">github.com/linkrjr/ai-workflow</a></p>
+</div>
+</footer>
+</body>
+</html>
