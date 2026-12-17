@@ -47,3 +47,12 @@ jobs:
         run: |
           claude plugin test .
           claude plugin test ../pomodoro
+
+  site-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Link check tests
+        run: bash .github/scripts/test_check-site-links.sh
+      - name: Site links point to files that exist
+        run: bash .github/scripts/check-site-links.sh
