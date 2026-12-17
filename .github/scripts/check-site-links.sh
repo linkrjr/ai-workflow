@@ -13,10 +13,9 @@ pages=("$site"/*.html)
 
 for page in "${pages[@]}"; do
   while IFS= read -r link; do
-    # Drop the attribute name and the quotes.
     link=${link#*=}
     link=${link:1:${#link}-2}
-    # Entities that can appear inside a URL.
+    # HTML escapes & in attribute values, so the URL has to be unescaped before it is compared.
     link=${link//&amp;/&}
 
     case $link in

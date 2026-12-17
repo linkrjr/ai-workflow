@@ -1,3 +1,5 @@
+# Publishes site/ to GitHub Pages. Repo settings must have Pages set to
+# "GitHub Actions" as the source, or actions/deploy-pages has nowhere to deploy.
 name: Pages
 
 on:
@@ -11,6 +13,7 @@ permissions:
   pages: write
   id-token: write
 
+# Queue deploys rather than cancel one mid-flight, so the last push to main is the one that lands.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -24,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Only site/ is uploaded, so docs/ and the rest of the repo are never published.
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
