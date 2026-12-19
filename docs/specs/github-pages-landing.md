@@ -1,7 +1,7 @@
 # GitHub Pages landing page for ai-workflow
 
 Type: FEATURE
-Tech stack: Plain static HTML + CSS (no build step, no JavaScript), published to GitHub Pages by a GitHub Actions workflow; link check runs in the existing GitHub Actions CI with bash.
+Tech stack: Plain static HTML + CSS (no build step; the only JavaScript is the GoatCounter visit counter), published to GitHub Pages by a GitHub Actions workflow; link check runs in the existing GitHub Actions CI with bash.
 
 ## Problem
 The ai-workflow marketplace is only discoverable through its long README on GitHub. A short public landing page at https://linkrjr.github.io/ai-workflow/ gives new users a one-screen pitch of the /workshop → /orchestrator pipeline and the exact commands to install it.
@@ -19,7 +19,7 @@ The ai-workflow marketplace is only discoverable through its long README on GitH
 - AC4: The Install section shows exactly these three commands as copyable text in a code block: `/plugin marketplace add linkrjr/ai-workflow`, `/plugin install ai-workflow@ai-workflow`, `/ai-workflow:setup`, followed by a link to the README's setup section.
 - AC5: "Also in this marketplace" lists pomodoro (one line, with its install command `/plugin install pomodoro@ai-workflow`) and orca-agent-teams (one line, noting it is an Orca plugin, linking to its README on GitHub).
 - AC6: The footer shows the MIT licence and the owner name, and links to the GitHub repo.
-- AC7: The page loads no JavaScript, no web fonts and no resource from any other origin (no analytics, no CDN); every asset it uses is served from the site itself.
+- AC7: The page loads no web fonts and no resource from any other origin (no CDN), except the GoatCounter visit-count script (gc.zgo.at, reporting to ai-workflow.goatcounter.com); every other asset is served from the site itself.
 - AC8: The page uses a light theme when the visitor's system is in light mode and a dark theme when it is in dark mode; text meets WCAG AA contrast (4.5:1 for body text) in both.
 - AC9: The page is readable without horizontal scrolling at 360 px viewport width and at desktop widths; long command lines in code blocks scroll inside their block instead of widening the page.
 - AC10: The page shows no plugin version number.
@@ -46,10 +46,10 @@ The page is public and read-only. Only pushes to main (or a maintainer's manual 
 
 ## Business rules
 - Content is written by hand from the README; the page carries no version number so it does not go stale on releases.
-- No JavaScript, so there is no copy-to-clipboard button; commands are selectable text.
+- No JavaScript of its own, so there is no copy-to-clipboard button; commands are selectable text.
 - The link check covers repo-file links and local assets only; it does not fetch external URLs.
 
 ## Scope
 - In scope: the landing page and its assets in a new top-level site folder, the Pages deploy workflow, the CI link check, one README link line.
-- Out of scope: multi-page docs, rendering the README, search, a theme toggle, copy buttons, analytics, a custom domain, changing plugin.json's homepage, enabling Pages in repo settings (manual maintainer step).
+- Out of scope: multi-page docs, rendering the README, search, a theme toggle, copy buttons, analytics beyond the GoatCounter visit count, a custom domain, changing plugin.json's homepage, enabling Pages in repo settings (manual maintainer step).
 - Must stay unchanged: plugin and marketplace manifests, existing CI steps, everything under docs/ (specs and audits must not be published), all plugin code and prompts.
