@@ -35,7 +35,7 @@ This repo is a Claude Code marketplace (`.claude-plugin/marketplace.json`) hosti
 | Needed | Why | How setup gets it |
 |---|---|---|
 | `git`, `gh` (signed in), `jq`, `curl` | PRs, Linear, Jev, the status script | `brew install`, or tells you the command; `gh auth login` you run yourself |
-| `pinchtab` CLI and skill, plus Chrome or Chromium | QA drives the UI in a real browser; without them every UI check comes back `BLOCKED` | `brew install pinchtab/tap/pinchtab` (or `bun add -g` / `npm install -g`), then `bunx skills add pinchtab/pinchtab` (`npx` without Bun) |
+| `pinchtab` CLI and skill, plus Chrome or Chromium | QA drives the UI in a real browser; without them every UI check comes back `BLOCKED` | `brew install pinchtab/tap/pinchtab` (or `bun add -g` / `npm install -g`), then `bunx skills add pinchtab/pinchtab -g -s pinchtab -y` (`npx` without Bun; `-g` makes it global, otherwise it installs into one project) |
 | Agent teams and task tools (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`), optional | Agents run as teammates, and team mode gets its shared task list and task gate. Newer models such as Opus 5.5 have no task tools without the second variable | Writes it to this project's or your user settings, if you agree |
 | Git allow rules, optional | Without them, auto mode blocks the engineers' `git commit` and push | Adds them to this project's or your user settings, if you agree |
 | `graphify`, optional | The codebase graph | `uv tool install graphifyy`, then `graphify install` |
@@ -101,11 +101,7 @@ The codebase has no application layers in the traditional sense — it is a set 
 { "permissions": { "allow": ["Bash(/path/to/ai-workflow/skills/orchestrator/scripts/cleanup.sh *)"] } }
 ```
 
-Allow rules match the command text, so a compound command needs each part allowed. In the Nov 9 team-mode run, auto mode also blocked the engineer's `git commit` ("Unrequested Commit in a Connected App"). So team mode asks in its first questions whether to add these rules to the target repo's `.claude/settings.local.json`, and `/ai-workflow:setup` offers them for one project or every project. They let engineers commit and push to `feature/` branches, and nothing more:
-
-```json
-{ "permissions": { "allow": ["Bash(git commit:*)", "Bash(git merge:*)", "Bash(git push origin HEAD:feature/*)"] } }
-```
+Allow rules match the command text, so a compound command needs each part allowed. In the Nov 9 team-mode run, auto mode also blocked the engineer's `git commit` ("Unrequested Commit in a Connected App"). So team mode asks in its first questions whether to add the git allow rules, and `/ai-workflow:setup` offers them too, for every project (Recommended: `${CLAUDE_CONFIG_DIR:-~/.claude}/settings.json`) or one project (`.claude/settings.local.json`). They live in `skills/setup/scripts/allow-git.sh` (`--list` prints them): `git add`, `commit`, `merge`, `fetch`, `pull --ff-only`, `switch`, `worktree`, `git -C <dir>` fetch/worktree/show, and pushes to `feature/`, `task/` and `team/` branches. A trailing `*` also matches extra flags, so the script adds deny rules for force pushes.
 
 **Bypass mode.** With the session in bypass permissions mode, the plugin allows the permission asks that still come up, for the lead and for every subagent or teammate: no pane box, no prompt, and the call runs. It never switches the mode itself. Not allowed this way, so they reach you as usual: `AskUserQuestion` and `ExitPlanMode` (the workflow's questions and plan approval), calls a deny rule in your settings refuses (they stay refused), and tools an organisation caps at "ask". The pane header shows a `BYPASS` marker. With **Session Log On**, each allow adds a line such as `Backend · allowed Bash (bypass)`; with it off, nothing is logged and the call is still allowed. Team mode also skips its git allow-rules question in bypass mode and writes no allow rules; it reads the mode through the plugin's read-only `mcp__ai-workflow__permission_mode` tool, and asks as before if the mode is unknown. In auto, default and acceptEdits modes the pane's permission handling is unchanged.
 
